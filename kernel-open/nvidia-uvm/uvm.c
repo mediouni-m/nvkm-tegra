@@ -322,23 +322,41 @@ static void uvm_destroy_vma_semaphore_pool(struct vm_area_struct *vma)
     uvm_mem_unmap_cpu_user(semaphore_pool_range->mem);
 }
 
-// The kernel will also SIGBUS faults to vmas with valid ops but no fault
-// handler, but it didn't always do that. Make it explicit so we don't rely on
-// the kernel's implementation.
-static vm_fault_t uvm_vm_fault_sigbus(struct vm_fault *vmf)
+// If a fault handler is not set, paths like handle_pte_fault in older kernels
+// assume the memory is anonymous. That would make debugging this failure harder
+// so we force it to fail instead.
+static vm_fault_t uvm_vm_fault_sigbus(struct vm_area_struct *vma, struct vm_fault *vmf)
 {
     UVM_DBG_PRINT_RL("Fault to address 0x%lx in disabled vma\n", vmf->address);
     return VM_FAULT_SIGBUS;
 }
 
-static vm_fault_t uvm_vm_fault_sigbus_entry(struct vm_fault *vmf)
+static vm_fault_t uvm_vm_fault_sigbus_entry(struct vm_area_struct *vma, struct vm_fault *vmf)
 {
-    UVM_ENTRY_RET(uvm_vm_fault_sigbus(vmf));
+    UVM_ENTRY_RET(uvm_vm_fault_sigbus(vma, vmf));
+}
+
+static vm_fault_t uvm_vm_fault_sigbus_wrapper(struct vm_fault *vmf)
+{
+#if defined(NV_VM_OPS_FAULT_REMOVED_VMA_ARG)
+    return uvm_vm_fault_sigbus(vmf->vma, vmf);
+#else
+    return uvm_vm_fault_sigbus(NULL, vmf);
+#endif
+}
+
+static vm_fault_t uvm_vm_fault_sigbus_wrapper_entry(struct vm_fault *vmf)
+{
+    UVM_ENTRY_RET(uvm_vm_fault_sigbus_wrapper(vmf));
 }
 
 static struct vm_operations_struct uvm_vm_ops_disabled =
 {
-    .fault = uvm_vm_fault_sigbus_entry,
+#if defined(NV_VM_OPS_FAULT_REMOVED_VMA_ARG)
+    .fault = uvm_vm_fault_sigbus_wrapper_entry
+#else
+    .fault = uvm_vm_fault_sigbus_entry
+#endif
 };
 
 static void uvm_disable_vma(struct vm_area_struct *vma)
@@ -555,23 +573,44 @@ static void uvm_vm_close_managed_entry(struct vm_area_struct *vma)
     UVM_ENTRY_VOID(uvm_vm_close_managed(vma));
 }
 
-static vm_fault_t uvm_vm_fault(struct vm_fault *vmf)
+static vm_fault_t uvm_vm_fault(struct vm_area_struct *vma, struct vm_fault *vmf)
 {
-    uvm_va_space_t *va_space = uvm_va_space_get(vmf->vma->vm_file);
-    return uvm_va_space_cpu_fault_managed(va_space, vmf);
+    uvm_va_space_t *va_space = uvm_va_space_get(vma->vm_file);
+
+    return uvm_va_space_cpu_fault_managed(va_space, vma, vmf);
 }
 
-static vm_fault_t uvm_vm_fault_entry(struct vm_fault *vmf)
+static vm_fault_t uvm_vm_fault_entry(struct vm_area_struct *vma, struct vm_fault *vmf)
 {
-    UVM_ENTRY_RET(uvm_vm_fault(vmf));
+    UVM_ENTRY_RET(uvm_vm_fault(vma, vmf));
+}
+
+static vm_fault_t uvm_vm_fault_wrapper(struct vm_fault *vmf)
+{
+#if defined(NV_VM_OPS_FAULT_REMOVED_VMA_ARG)
+    return uvm_vm_fault(vmf->vma, vmf);
+#else
+    return uvm_vm_fault(NULL, vmf);
+#endif
+}
+
+static vm_fault_t uvm_vm_fault_wrapper_entry(struct vm_fault *vmf)
+{
+    UVM_ENTRY_RET(uvm_vm_fault_wrapper(vmf));
 }
 
 static struct vm_operations_struct uvm_vm_ops_managed =
 {
     .open         = uvm_vm_open_managed_entry,
     .close        = uvm_vm_close_managed_entry,
+
+#if defined(NV_VM_OPS_FAULT_REMOVED_VMA_ARG)
+    .fault        = uvm_vm_fault_wrapper_entry,
+    .page_mkwrite = uvm_vm_fault_wrapper_entry,
+#else
     .fault        = uvm_vm_fault_entry,
     .page_mkwrite = uvm_vm_fault_entry,
+#endif
 };
 
 // vm operations on semaphore pool allocations only control CPU mappings. Unmapping GPUs,
@@ -667,7 +706,12 @@ static struct vm_operations_struct uvm_vm_ops_semaphore_pool =
 {
     .open         = uvm_vm_open_semaphore_pool_entry,
     .close        = uvm_vm_close_semaphore_pool_entry,
+
+#if defined(NV_VM_OPS_FAULT_REMOVED_VMA_ARG)
+    .fault        = uvm_vm_fault_sigbus_wrapper_entry,
+#else
     .fault        = uvm_vm_fault_sigbus_entry,
+#endif
 };
 
 static void uvm_vm_open_device_p2p(struct vm_area_struct *vma)
@@ -737,7 +781,12 @@ static struct vm_operations_struct uvm_vm_ops_device_p2p =
 {
     .open         = uvm_vm_open_device_p2p_entry,
     .close        = uvm_vm_close_device_p2p_entry,
+
+#if defined(NV_VM_OPS_FAULT_REMOVED_VMA_ARG)
+    .fault        = uvm_vm_fault_sigbus_wrapper_entry,
+#else
     .fault        = uvm_vm_fault_sigbus_entry,
+#endif
 };
 
 static bool va_range_type_expects_mmap(uvm_va_range_type_t type)

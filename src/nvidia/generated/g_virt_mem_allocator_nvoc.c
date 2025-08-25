@@ -204,7 +204,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__VirtMemAllocator =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_dmaDestruct(VirtMemAllocator*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_VirtMemAllocator(VirtMemAllocator *pThis) {
     __nvoc_dmaDestruct(pThis);

@@ -143,7 +143,6 @@ struct KernelSec2 {
     // 6 PDB properties
     NvBool PDB_PROP_KSEC2_GSP_MODE_GSPRM;
     NvBool PDB_PROP_KSEC2_BOOT_GSPFMC;
-//  NvBool PDB_PROP_KSEC2_IS_MISSING inherited from OBJENGSTATE
     NvBool PDB_PROP_KSEC2_BOOT_COMMAND_OK;
     NvBool PDB_PROP_KSEC2_DISABLE_GSPFMC;
     NvBool PDB_PROP_KSEC2_RM_BOOT_GSP;
@@ -188,7 +187,7 @@ struct NVOC_VTABLE__KernelSec2 {
     void * (*__ksec2MapBufferDescriptor__)(struct KernelSec2 * /*this*/, CrashCatBufferDescriptor *);  // virtual inherited (kcrashcatEngine) base (kflcn)
     void (*__ksec2UnmapBufferDescriptor__)(struct KernelSec2 * /*this*/, CrashCatBufferDescriptor *);  // virtual inherited (kcrashcatEngine) base (kflcn)
     void (*__ksec2SyncBufferDescriptor__)(struct KernelSec2 * /*this*/, CrashCatBufferDescriptor *, NvU32, NvU32);  // virtual inherited (kcrashcatEngine) base (kflcn)
-    void (*__ksec2ReadEmem__)(struct KernelSec2 * /*this*/, NvU64, NvU64, void *);  // virtual halified (singleton) inherited (kcrashcatEngine) base (kflcn)
+    void (*__ksec2ReadEmem__)(struct KernelSec2 * /*this*/, NvU64, NvU64, void *);  // virtual halified (singleton optimized) inherited (kcrashcatEngine) base (kflcn)
 };
 
 // Metadata with per-class RTTI and vtable with ancestor(s)
@@ -223,19 +222,18 @@ extern const struct NVOC_CLASS_DEF __nvoc_class_def_KernelSec2;
 #endif //__nvoc_kernel_sec2_h_disabled
 
 // Property macros
-#define PDB_PROP_KSEC2_GSP_MODE_GSPRM_BASE_CAST
-#define PDB_PROP_KSEC2_GSP_MODE_GSPRM_BASE_NAME PDB_PROP_KSEC2_GSP_MODE_GSPRM
 #define PDB_PROP_KSEC2_BOOT_GSPFMC_BASE_CAST
 #define PDB_PROP_KSEC2_BOOT_GSPFMC_BASE_NAME PDB_PROP_KSEC2_BOOT_GSPFMC
-#define PDB_PROP_KSEC2_IS_MISSING_BASE_CAST __nvoc_base_OBJENGSTATE.
-#define PDB_PROP_KSEC2_IS_MISSING_BASE_NAME PDB_PROP_ENGSTATE_IS_MISSING
-#define PDB_PROP_KSEC2_BOOT_COMMAND_OK_BASE_CAST
-#define PDB_PROP_KSEC2_BOOT_COMMAND_OK_BASE_NAME PDB_PROP_KSEC2_BOOT_COMMAND_OK
 #define PDB_PROP_KSEC2_DISABLE_GSPFMC_BASE_CAST
 #define PDB_PROP_KSEC2_DISABLE_GSPFMC_BASE_NAME PDB_PROP_KSEC2_DISABLE_GSPFMC
+#define PDB_PROP_KSEC2_IS_MISSING_BASE_CAST __nvoc_base_OBJENGSTATE.
+#define PDB_PROP_KSEC2_IS_MISSING_BASE_NAME PDB_PROP_ENGSTATE_IS_MISSING
+#define PDB_PROP_KSEC2_GSP_MODE_GSPRM_BASE_CAST
+#define PDB_PROP_KSEC2_GSP_MODE_GSPRM_BASE_NAME PDB_PROP_KSEC2_GSP_MODE_GSPRM
+#define PDB_PROP_KSEC2_BOOT_COMMAND_OK_BASE_CAST
+#define PDB_PROP_KSEC2_BOOT_COMMAND_OK_BASE_NAME PDB_PROP_KSEC2_BOOT_COMMAND_OK
 #define PDB_PROP_KSEC2_RM_BOOT_GSP_BASE_CAST
 #define PDB_PROP_KSEC2_RM_BOOT_GSP_BASE_NAME PDB_PROP_KSEC2_RM_BOOT_GSP
-
 
 NV_STATUS __nvoc_objCreateDynamic_KernelSec2(KernelSec2**, Dynamic*, NvU32, va_list);
 
@@ -244,70 +242,7 @@ NV_STATUS __nvoc_objCreate_KernelSec2(KernelSec2**, Dynamic*, NvU32);
     __nvoc_objCreate_KernelSec2((ppNewObj), staticCast((pParent), Dynamic), (createFlags))
 
 
-// Wrapper macros for implementation functions
-void ksec2Destruct_IMPL(struct KernelSec2 *pKernelSec2);
-#define __nvoc_ksec2Destruct(pKernelSec2) ksec2Destruct_IMPL(pKernelSec2)
-
-void ksec2CleanupBootState_IMPL(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2);
-#ifdef __nvoc_kernel_sec2_h_disabled
-static inline void ksec2CleanupBootState(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2) {
-    NV_ASSERT_FAILED_PRECOMP("KernelSec2 was disabled!");
-}
-#else // __nvoc_kernel_sec2_h_disabled
-#define ksec2CleanupBootState(pGpu, pKernelSec2) ksec2CleanupBootState_IMPL(pGpu, pKernelSec2)
-#endif // __nvoc_kernel_sec2_h_disabled
-
-void ksec2ReleaseProxyImage_IMPL(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2);
-#ifdef __nvoc_kernel_sec2_h_disabled
-static inline void ksec2ReleaseProxyImage(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2) {
-    NV_ASSERT_FAILED_PRECOMP("KernelSec2 was disabled!");
-}
-#else // __nvoc_kernel_sec2_h_disabled
-#define ksec2ReleaseProxyImage(pGpu, pKernelSec2) ksec2ReleaseProxyImage_IMPL(pGpu, pKernelSec2)
-#endif // __nvoc_kernel_sec2_h_disabled
-
-NV_STATUS ksec2SendAndReadMessage_IMPL(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2, NvU8 *pPayload, NvU32 size, NvU32 nvdmType, NvU8 *pResponsePayload, NvU32 responseBufferSize);
-#ifdef __nvoc_kernel_sec2_h_disabled
-static inline NV_STATUS ksec2SendAndReadMessage(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2, NvU8 *pPayload, NvU32 size, NvU32 nvdmType, NvU8 *pResponsePayload, NvU32 responseBufferSize) {
-    NV_ASSERT_FAILED_PRECOMP("KernelSec2 was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_kernel_sec2_h_disabled
-#define ksec2SendAndReadMessage(pGpu, pKernelSec2, pPayload, size, nvdmType, pResponsePayload, responseBufferSize) ksec2SendAndReadMessage_IMPL(pGpu, pKernelSec2, pPayload, size, nvdmType, pResponsePayload, responseBufferSize)
-#endif // __nvoc_kernel_sec2_h_disabled
-
-NV_STATUS ksec2PollForCanSend_IMPL(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2);
-#ifdef __nvoc_kernel_sec2_h_disabled
-static inline NV_STATUS ksec2PollForCanSend(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2) {
-    NV_ASSERT_FAILED_PRECOMP("KernelSec2 was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_kernel_sec2_h_disabled
-#define ksec2PollForCanSend(pGpu, pKernelSec2) ksec2PollForCanSend_IMPL(pGpu, pKernelSec2)
-#endif // __nvoc_kernel_sec2_h_disabled
-
-NV_STATUS ksec2PollForResponse_IMPL(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2);
-#ifdef __nvoc_kernel_sec2_h_disabled
-static inline NV_STATUS ksec2PollForResponse(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2) {
-    NV_ASSERT_FAILED_PRECOMP("KernelSec2 was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_kernel_sec2_h_disabled
-#define ksec2PollForResponse(pGpu, pKernelSec2) ksec2PollForResponse_IMPL(pGpu, pKernelSec2)
-#endif // __nvoc_kernel_sec2_h_disabled
-
-NV_STATUS ksec2SendMessage_IMPL(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2, NvU8 *pPayload, NvU32 size, NvU32 nvdmType);
-#ifdef __nvoc_kernel_sec2_h_disabled
-static inline NV_STATUS ksec2SendMessage(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2, NvU8 *pPayload, NvU32 size, NvU32 nvdmType) {
-    NV_ASSERT_FAILED_PRECOMP("KernelSec2 was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_kernel_sec2_h_disabled
-#define ksec2SendMessage(pGpu, pKernelSec2, pPayload, size, nvdmType) ksec2SendMessage_IMPL(pGpu, pKernelSec2, pPayload, size, nvdmType)
-#endif // __nvoc_kernel_sec2_h_disabled
-
-
-// Wrapper macros for halified functions
+// Wrapper macros
 #define ksec2ConstructEngine_FNPTR(pKernelSec2) pKernelSec2->__nvoc_metadata_ptr->vtable.__ksec2ConstructEngine__
 #define ksec2ConstructEngine(pGpu, pKernelSec2, arg3) ksec2ConstructEngine_DISPATCH(pGpu, pKernelSec2, arg3)
 #define ksec2ConstructEngine_HAL(pGpu, pKernelSec2, arg3) ksec2ConstructEngine_DISPATCH(pGpu, pKernelSec2, arg3)
@@ -943,6 +878,73 @@ NV_STATUS ksec2ErrorCode2NvStatusMap_GB20B(struct OBJGPU *pGpu, struct KernelSec
 static inline NV_STATUS ksec2ErrorCode2NvStatusMap_395e98(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2, NvU32 errorCode) {
     return NV_ERR_NOT_SUPPORTED;
 }
+
+void ksec2Destruct_IMPL(struct KernelSec2 *pKernelSec2);
+
+#define __nvoc_ksec2Destruct(pKernelSec2) ksec2Destruct_IMPL(pKernelSec2)
+void ksec2CleanupBootState_IMPL(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2);
+
+#ifdef __nvoc_kernel_sec2_h_disabled
+static inline void ksec2CleanupBootState(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2) {
+    NV_ASSERT_FAILED_PRECOMP("KernelSec2 was disabled!");
+}
+#else //__nvoc_kernel_sec2_h_disabled
+#define ksec2CleanupBootState(pGpu, pKernelSec2) ksec2CleanupBootState_IMPL(pGpu, pKernelSec2)
+#endif //__nvoc_kernel_sec2_h_disabled
+
+void ksec2ReleaseProxyImage_IMPL(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2);
+
+#ifdef __nvoc_kernel_sec2_h_disabled
+static inline void ksec2ReleaseProxyImage(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2) {
+    NV_ASSERT_FAILED_PRECOMP("KernelSec2 was disabled!");
+}
+#else //__nvoc_kernel_sec2_h_disabled
+#define ksec2ReleaseProxyImage(pGpu, pKernelSec2) ksec2ReleaseProxyImage_IMPL(pGpu, pKernelSec2)
+#endif //__nvoc_kernel_sec2_h_disabled
+
+NV_STATUS ksec2SendAndReadMessage_IMPL(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2, NvU8 *pPayload, NvU32 size, NvU32 nvdmType, NvU8 *pResponsePayload, NvU32 responseBufferSize);
+
+#ifdef __nvoc_kernel_sec2_h_disabled
+static inline NV_STATUS ksec2SendAndReadMessage(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2, NvU8 *pPayload, NvU32 size, NvU32 nvdmType, NvU8 *pResponsePayload, NvU32 responseBufferSize) {
+    NV_ASSERT_FAILED_PRECOMP("KernelSec2 was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_kernel_sec2_h_disabled
+#define ksec2SendAndReadMessage(pGpu, pKernelSec2, pPayload, size, nvdmType, pResponsePayload, responseBufferSize) ksec2SendAndReadMessage_IMPL(pGpu, pKernelSec2, pPayload, size, nvdmType, pResponsePayload, responseBufferSize)
+#endif //__nvoc_kernel_sec2_h_disabled
+
+NV_STATUS ksec2PollForCanSend_IMPL(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2);
+
+#ifdef __nvoc_kernel_sec2_h_disabled
+static inline NV_STATUS ksec2PollForCanSend(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2) {
+    NV_ASSERT_FAILED_PRECOMP("KernelSec2 was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_kernel_sec2_h_disabled
+#define ksec2PollForCanSend(pGpu, pKernelSec2) ksec2PollForCanSend_IMPL(pGpu, pKernelSec2)
+#endif //__nvoc_kernel_sec2_h_disabled
+
+NV_STATUS ksec2PollForResponse_IMPL(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2);
+
+#ifdef __nvoc_kernel_sec2_h_disabled
+static inline NV_STATUS ksec2PollForResponse(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2) {
+    NV_ASSERT_FAILED_PRECOMP("KernelSec2 was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_kernel_sec2_h_disabled
+#define ksec2PollForResponse(pGpu, pKernelSec2) ksec2PollForResponse_IMPL(pGpu, pKernelSec2)
+#endif //__nvoc_kernel_sec2_h_disabled
+
+NV_STATUS ksec2SendMessage_IMPL(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2, NvU8 *pPayload, NvU32 size, NvU32 nvdmType);
+
+#ifdef __nvoc_kernel_sec2_h_disabled
+static inline NV_STATUS ksec2SendMessage(struct OBJGPU *pGpu, struct KernelSec2 *pKernelSec2, NvU8 *pPayload, NvU32 size, NvU32 nvdmType) {
+    NV_ASSERT_FAILED_PRECOMP("KernelSec2 was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_kernel_sec2_h_disabled
+#define ksec2SendMessage(pGpu, pKernelSec2, pPayload, size, nvdmType) ksec2SendMessage_IMPL(pGpu, pKernelSec2, pPayload, size, nvdmType)
+#endif //__nvoc_kernel_sec2_h_disabled
 
 #undef PRIVATE_FIELD
 

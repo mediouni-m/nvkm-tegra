@@ -94,6 +94,7 @@ struct nv_drm_device {
 
     struct NvKmsKapiDevice *pDevice;
 
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
     /*
      * Lock to protect drm-subsystem and fields of this structure
      * from concurrent access.
@@ -135,6 +136,8 @@ struct nv_drm_device {
      * next flip event occurs.
      */
     wait_queue_head_t flip_event_wq;
+
+#endif
 
     NvU64 semsurf_stride;
     NvU64 semsurf_max_submitted_offset;

@@ -105,7 +105,7 @@ struct KernelHFRP {
 
     // 2 PDB properties
     NvBool PDB_PROP_KHFRP_IS_ENABLED;
-//  NvBool PDB_PROP_KHFRP_IS_MISSING inherited from OBJENGSTATE
+    NvBool PDB_PROP_KHFRP_HDA_IS_ENABLED;
 
     // Data members
     NvU32 khfrpPrivBase[5];
@@ -163,11 +163,12 @@ extern const struct NVOC_CLASS_DEF __nvoc_class_def_KernelHFRP;
 #endif //__nvoc_kernel_hfrp_h_disabled
 
 // Property macros
-#define PDB_PROP_KHFRP_IS_ENABLED_BASE_CAST
-#define PDB_PROP_KHFRP_IS_ENABLED_BASE_NAME PDB_PROP_KHFRP_IS_ENABLED
+#define PDB_PROP_KHFRP_HDA_IS_ENABLED_BASE_CAST
+#define PDB_PROP_KHFRP_HDA_IS_ENABLED_BASE_NAME PDB_PROP_KHFRP_HDA_IS_ENABLED
 #define PDB_PROP_KHFRP_IS_MISSING_BASE_CAST __nvoc_base_OBJENGSTATE.
 #define PDB_PROP_KHFRP_IS_MISSING_BASE_NAME PDB_PROP_ENGSTATE_IS_MISSING
-
+#define PDB_PROP_KHFRP_IS_ENABLED_BASE_CAST
+#define PDB_PROP_KHFRP_IS_ENABLED_BASE_NAME PDB_PROP_KHFRP_IS_ENABLED
 
 NV_STATUS __nvoc_objCreateDynamic_KernelHFRP(KernelHFRP**, Dynamic*, NvU32, va_list);
 
@@ -176,147 +177,7 @@ NV_STATUS __nvoc_objCreate_KernelHFRP(KernelHFRP**, Dynamic*, NvU32);
     __nvoc_objCreate_KernelHFRP((ppNewObj), staticCast((pParent), Dynamic), (createFlags))
 
 
-// Wrapper macros for implementation functions
-void khfrpDestruct_IMPL(struct KernelHFRP *pHfrp);
-#define __nvoc_khfrpDestruct(pHfrp) khfrpDestruct_IMPL(pHfrp)
-
-void khfrpCommonConstruct_IMPL(struct KernelHFRP *pHfrp);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline void khfrpCommonConstruct(struct KernelHFRP *pHfrp) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpCommonConstruct(pHfrp) khfrpCommonConstruct_IMPL(pHfrp)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-NV_STATUS khfrpIoApertureConstruct_IMPL(struct OBJGPU *pGpu, struct KernelHFRP *pHfrp);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline NV_STATUS khfrpIoApertureConstruct(struct OBJGPU *pGpu, struct KernelHFRP *pHfrp) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpIoApertureConstruct(pGpu, pHfrp) khfrpIoApertureConstruct_IMPL(pGpu, pHfrp)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-void khfrpIoApertureDestruct_IMPL(struct KernelHFRP *pHfrp, NvU32 index);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline void khfrpIoApertureDestruct(struct KernelHFRP *pHfrp, NvU32 index) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpIoApertureDestruct(pHfrp, index) khfrpIoApertureDestruct_IMPL(pHfrp, index)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-NvU32 khfrpReadBit_IMPL(struct KernelHFRP *pHfrp, NvU32 virtualAddr, NvU32 bitIndex);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline NvU32 khfrpReadBit(struct KernelHFRP *pHfrp, NvU32 virtualAddr, NvU32 bitIndex) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-    return 0;
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpReadBit(pHfrp, virtualAddr, bitIndex) khfrpReadBit_IMPL(pHfrp, virtualAddr, bitIndex)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-void khfrpWriteBit_IMPL(struct KernelHFRP *pHfrp, NvU32 virtualAddr, NvU32 bitIndex, NvU32 data);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline void khfrpWriteBit(struct KernelHFRP *pHfrp, NvU32 virtualAddr, NvU32 bitIndex, NvU32 data) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpWriteBit(pHfrp, virtualAddr, bitIndex, data) khfrpWriteBit_IMPL(pHfrp, virtualAddr, bitIndex, data)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-NV_STATUS khfrpMailboxQueueMessage_IMPL(struct KernelHFRP *pHfrp, NvU32 messageHeader, NvU8 *pPayloadArray, NvU32 payloadSize, NvU32 mailboxFlag);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline NV_STATUS khfrpMailboxQueueMessage(struct KernelHFRP *pHfrp, NvU32 messageHeader, NvU8 *pPayloadArray, NvU32 payloadSize, NvU32 mailboxFlag) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpMailboxQueueMessage(pHfrp, messageHeader, pPayloadArray, payloadSize, mailboxFlag) khfrpMailboxQueueMessage_IMPL(pHfrp, messageHeader, pPayloadArray, payloadSize, mailboxFlag)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-void khfrpServiceEvent_IMPL(struct KernelHFRP *pHfrp);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline void khfrpServiceEvent(struct KernelHFRP *pHfrp) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpServiceEvent(pHfrp) khfrpServiceEvent_IMPL(pHfrp)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-NvU32 khfrpAllocateSequenceId_IMPL(struct KernelHFRP *pHfrp, NvU16 *pResponseStatus, void *pResponsePayload, NvU32 *pResponsePayloadSize, NV_STATUS *pStatus, NvU32 *pSequenceId);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline NvU32 khfrpAllocateSequenceId(struct KernelHFRP *pHfrp, NvU16 *pResponseStatus, void *pResponsePayload, NvU32 *pResponsePayloadSize, NV_STATUS *pStatus, NvU32 *pSequenceId) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-    return 0;
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpAllocateSequenceId(pHfrp, pResponseStatus, pResponsePayload, pResponsePayloadSize, pStatus, pSequenceId) khfrpAllocateSequenceId_IMPL(pHfrp, pResponseStatus, pResponsePayload, pResponsePayloadSize, pStatus, pSequenceId)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-void khfrpFreeSequenceId_IMPL(struct KernelHFRP *pHfrp, NvU32 index);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline void khfrpFreeSequenceId(struct KernelHFRP *pHfrp, NvU32 index) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpFreeSequenceId(pHfrp, index) khfrpFreeSequenceId_IMPL(pHfrp, index)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-NvBool khfrpIsSequenceIdFree_IMPL(struct KernelHFRP *pHfrp, NvU32 index);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline NvBool khfrpIsSequenceIdFree(struct KernelHFRP *pHfrp, NvU32 index) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-    return NV_FALSE;
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpIsSequenceIdFree(pHfrp, index) khfrpIsSequenceIdFree_IMPL(pHfrp, index)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-NV_STATUS khfrpPollOnIrqWrapper_IMPL(struct KernelHFRP *pHfrp, NvU32 irqRegAddr, NvU32 bitIndex, NvBool bData);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline NV_STATUS khfrpPollOnIrqWrapper(struct KernelHFRP *pHfrp, NvU32 irqRegAddr, NvU32 bitIndex, NvBool bData) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpPollOnIrqWrapper(pHfrp, irqRegAddr, bitIndex, bData) khfrpPollOnIrqWrapper_IMPL(pHfrp, irqRegAddr, bitIndex, bData)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-NV_STATUS khfrpPollOnIrqRm_IMPL(struct KernelHFRP *pHfrp, NvU32 irqRegAddr, NvU32 bitIndex, NvBool bData);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline NV_STATUS khfrpPollOnIrqRm(struct KernelHFRP *pHfrp, NvU32 irqRegAddr, NvU32 bitIndex, NvBool bData) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpPollOnIrqRm(pHfrp, irqRegAddr, bitIndex, bData) khfrpPollOnIrqRm_IMPL(pHfrp, irqRegAddr, bitIndex, bData)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-NV_STATUS khfrpPostCommandBlocking_IMPL(struct KernelHFRP *pHfrp, NvU16 commandIndex, void *pCommandPayload, NvU32 commandPayloadSize, NvU16 *pResponseStatus, void *pResponsePayload, NvU32 *pResponsePayloadSize, NV_STATUS *pStatus);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline NV_STATUS khfrpPostCommandBlocking(struct KernelHFRP *pHfrp, NvU16 commandIndex, void *pCommandPayload, NvU32 commandPayloadSize, NvU16 *pResponseStatus, void *pResponsePayload, NvU32 *pResponsePayloadSize, NV_STATUS *pStatus) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpPostCommandBlocking(pHfrp, commandIndex, pCommandPayload, commandPayloadSize, pResponseStatus, pResponsePayload, pResponsePayloadSize, pStatus) khfrpPostCommandBlocking_IMPL(pHfrp, commandIndex, pCommandPayload, commandPayloadSize, pResponseStatus, pResponsePayload, pResponsePayloadSize, pStatus)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-NV_STATUS khfrpInterfaceReset_IMPL(struct KernelHFRP *pHfrp);
-#ifdef __nvoc_kernel_hfrp_h_disabled
-static inline NV_STATUS khfrpInterfaceReset(struct KernelHFRP *pHfrp) {
-    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_kernel_hfrp_h_disabled
-#define khfrpInterfaceReset(pHfrp) khfrpInterfaceReset_IMPL(pHfrp)
-#endif // __nvoc_kernel_hfrp_h_disabled
-
-
-// Wrapper macros for halified functions
+// Wrapper macros
 #define khfrpStatePreInitLocked_FNPTR(pHfrp) pHfrp->__nvoc_metadata_ptr->vtable.__khfrpStatePreInitLocked__
 #define khfrpStatePreInitLocked(pGpu, pHfrp) khfrpStatePreInitLocked_DISPATCH(pGpu, pHfrp)
 #define khfrpConstructEngine_FNPTR(pHfrp) pHfrp->__nvoc_metadata_ptr->vtable.__khfrpConstructEngine__
@@ -406,6 +267,158 @@ static inline NvBool khfrpIsPresent_DISPATCH(struct OBJGPU *pGpu, struct KernelH
 NV_STATUS khfrpStatePreInitLocked_IMPL(struct OBJGPU *pGpu, struct KernelHFRP *pHfrp);
 
 NV_STATUS khfrpConstructEngine_IMPL(struct OBJGPU *pGpu, struct KernelHFRP *pHfrp, ENGDESCRIPTOR engDesc);
+
+void khfrpDestruct_IMPL(struct KernelHFRP *pHfrp);
+
+#define __nvoc_khfrpDestruct(pHfrp) khfrpDestruct_IMPL(pHfrp)
+void khfrpCommonConstruct_IMPL(struct KernelHFRP *pHfrp);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline void khfrpCommonConstruct(struct KernelHFRP *pHfrp) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpCommonConstruct(pHfrp) khfrpCommonConstruct_IMPL(pHfrp)
+#endif //__nvoc_kernel_hfrp_h_disabled
+
+NV_STATUS khfrpIoApertureConstruct_IMPL(struct OBJGPU *pGpu, struct KernelHFRP *pHfrp);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline NV_STATUS khfrpIoApertureConstruct(struct OBJGPU *pGpu, struct KernelHFRP *pHfrp) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpIoApertureConstruct(pGpu, pHfrp) khfrpIoApertureConstruct_IMPL(pGpu, pHfrp)
+#endif //__nvoc_kernel_hfrp_h_disabled
+
+void khfrpIoApertureDestruct_IMPL(struct KernelHFRP *pHfrp, NvU32 index);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline void khfrpIoApertureDestruct(struct KernelHFRP *pHfrp, NvU32 index) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpIoApertureDestruct(pHfrp, index) khfrpIoApertureDestruct_IMPL(pHfrp, index)
+#endif //__nvoc_kernel_hfrp_h_disabled
+
+NvU32 khfrpReadBit_IMPL(struct KernelHFRP *pHfrp, NvU32 virtualAddr, NvU32 bitIndex);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline NvU32 khfrpReadBit(struct KernelHFRP *pHfrp, NvU32 virtualAddr, NvU32 bitIndex) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+    return 0;
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpReadBit(pHfrp, virtualAddr, bitIndex) khfrpReadBit_IMPL(pHfrp, virtualAddr, bitIndex)
+#endif //__nvoc_kernel_hfrp_h_disabled
+
+void khfrpWriteBit_IMPL(struct KernelHFRP *pHfrp, NvU32 virtualAddr, NvU32 bitIndex, NvU32 data);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline void khfrpWriteBit(struct KernelHFRP *pHfrp, NvU32 virtualAddr, NvU32 bitIndex, NvU32 data) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpWriteBit(pHfrp, virtualAddr, bitIndex, data) khfrpWriteBit_IMPL(pHfrp, virtualAddr, bitIndex, data)
+#endif //__nvoc_kernel_hfrp_h_disabled
+
+NV_STATUS khfrpMailboxQueueMessage_IMPL(struct KernelHFRP *pHfrp, NvU32 messageHeader, NvU8 *pPayloadArray, NvU32 payloadSize, NvU32 mailboxFlag);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline NV_STATUS khfrpMailboxQueueMessage(struct KernelHFRP *pHfrp, NvU32 messageHeader, NvU8 *pPayloadArray, NvU32 payloadSize, NvU32 mailboxFlag) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpMailboxQueueMessage(pHfrp, messageHeader, pPayloadArray, payloadSize, mailboxFlag) khfrpMailboxQueueMessage_IMPL(pHfrp, messageHeader, pPayloadArray, payloadSize, mailboxFlag)
+#endif //__nvoc_kernel_hfrp_h_disabled
+
+void khfrpServiceEvent_IMPL(struct KernelHFRP *pHfrp);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline void khfrpServiceEvent(struct KernelHFRP *pHfrp) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpServiceEvent(pHfrp) khfrpServiceEvent_IMPL(pHfrp)
+#endif //__nvoc_kernel_hfrp_h_disabled
+
+NvU32 khfrpAllocateSequenceId_IMPL(struct KernelHFRP *pHfrp, NvU16 *pResponseStatus, void *pResponsePayload, NvU32 *pResponsePayloadSize, NV_STATUS *pStatus, NvU32 *pSequenceId);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline NvU32 khfrpAllocateSequenceId(struct KernelHFRP *pHfrp, NvU16 *pResponseStatus, void *pResponsePayload, NvU32 *pResponsePayloadSize, NV_STATUS *pStatus, NvU32 *pSequenceId) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+    return 0;
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpAllocateSequenceId(pHfrp, pResponseStatus, pResponsePayload, pResponsePayloadSize, pStatus, pSequenceId) khfrpAllocateSequenceId_IMPL(pHfrp, pResponseStatus, pResponsePayload, pResponsePayloadSize, pStatus, pSequenceId)
+#endif //__nvoc_kernel_hfrp_h_disabled
+
+void khfrpFreeSequenceId_IMPL(struct KernelHFRP *pHfrp, NvU32 index);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline void khfrpFreeSequenceId(struct KernelHFRP *pHfrp, NvU32 index) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpFreeSequenceId(pHfrp, index) khfrpFreeSequenceId_IMPL(pHfrp, index)
+#endif //__nvoc_kernel_hfrp_h_disabled
+
+NvBool khfrpIsSequenceIdFree_IMPL(struct KernelHFRP *pHfrp, NvU32 index);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline NvBool khfrpIsSequenceIdFree(struct KernelHFRP *pHfrp, NvU32 index) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+    return NV_FALSE;
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpIsSequenceIdFree(pHfrp, index) khfrpIsSequenceIdFree_IMPL(pHfrp, index)
+#endif //__nvoc_kernel_hfrp_h_disabled
+
+NV_STATUS khfrpPollOnIrqWrapper_IMPL(struct KernelHFRP *pHfrp, NvU32 irqRegAddr, NvU32 bitIndex, NvBool bData);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline NV_STATUS khfrpPollOnIrqWrapper(struct KernelHFRP *pHfrp, NvU32 irqRegAddr, NvU32 bitIndex, NvBool bData) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpPollOnIrqWrapper(pHfrp, irqRegAddr, bitIndex, bData) khfrpPollOnIrqWrapper_IMPL(pHfrp, irqRegAddr, bitIndex, bData)
+#endif //__nvoc_kernel_hfrp_h_disabled
+
+NV_STATUS khfrpPollOnIrqRm_IMPL(struct KernelHFRP *pHfrp, NvU32 irqRegAddr, NvU32 bitIndex, NvBool bData);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline NV_STATUS khfrpPollOnIrqRm(struct KernelHFRP *pHfrp, NvU32 irqRegAddr, NvU32 bitIndex, NvBool bData) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpPollOnIrqRm(pHfrp, irqRegAddr, bitIndex, bData) khfrpPollOnIrqRm_IMPL(pHfrp, irqRegAddr, bitIndex, bData)
+#endif //__nvoc_kernel_hfrp_h_disabled
+
+NV_STATUS khfrpPostCommandBlocking_IMPL(struct KernelHFRP *pHfrp, NvU16 commandIndex, void *pCommandPayload, NvU32 commandPayloadSize, NvU16 *pResponseStatus, void *pResponsePayload, NvU32 *pResponsePayloadSize, NV_STATUS *pStatus);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline NV_STATUS khfrpPostCommandBlocking(struct KernelHFRP *pHfrp, NvU16 commandIndex, void *pCommandPayload, NvU32 commandPayloadSize, NvU16 *pResponseStatus, void *pResponsePayload, NvU32 *pResponsePayloadSize, NV_STATUS *pStatus) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpPostCommandBlocking(pHfrp, commandIndex, pCommandPayload, commandPayloadSize, pResponseStatus, pResponsePayload, pResponsePayloadSize, pStatus) khfrpPostCommandBlocking_IMPL(pHfrp, commandIndex, pCommandPayload, commandPayloadSize, pResponseStatus, pResponsePayload, pResponsePayloadSize, pStatus)
+#endif //__nvoc_kernel_hfrp_h_disabled
+
+NV_STATUS khfrpInterfaceReset_IMPL(struct KernelHFRP *pHfrp);
+
+#ifdef __nvoc_kernel_hfrp_h_disabled
+static inline NV_STATUS khfrpInterfaceReset(struct KernelHFRP *pHfrp) {
+    NV_ASSERT_FAILED_PRECOMP("KernelHFRP was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_kernel_hfrp_h_disabled
+#define khfrpInterfaceReset(pHfrp) khfrpInterfaceReset_IMPL(pHfrp)
+#endif //__nvoc_kernel_hfrp_h_disabled
 
 #undef PRIVATE_FIELD
 

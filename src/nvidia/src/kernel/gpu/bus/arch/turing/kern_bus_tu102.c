@@ -525,6 +525,7 @@ kbusEnableStaticBar1Mapping_TU102
     NV_STATUS status = NV_OK;
     NvU64 bar1MapSize;
     NvU64 bar1BusAddr;
+    NvU32 mapFlags = BUS_MAP_FB_FLAGS_MAP_UNICAST | BUS_MAP_FB_FLAGS_MAP_OFFSET_FIXED;
 
     //
     // But use memmgrGetClientFbAddrSpaceSize
@@ -552,6 +553,7 @@ kbusEnableStaticBar1Mapping_TU102
 
     // Set to use RM_PAGE_SIZE_HUGE, 2MB
     memdescSetPageSize(pMemDesc, AT_GPU, RM_PAGE_SIZE_HUGE);
+    mapFlags |= BUS_MAP_FB_FLAGS_PAGE_SIZE_2M;
 
     pKernelBus->staticBar1DefaultKind = NV_MMU_PTE_KIND_GENERIC_MEMORY;
 
@@ -562,7 +564,7 @@ kbusEnableStaticBar1Mapping_TU102
     NV_ASSERT_OK_OR_GOTO(status,
         kbusMapFbApertureSingle(pGpu, pKernelBus, pMemDesc, 0,
             &bar1Offset, &bar1MapSize,
-            BUS_MAP_FB_FLAGS_MAP_UNICAST | BUS_MAP_FB_FLAGS_MAP_OFFSET_FIXED,
+            mapFlags,
             NV01_NULL_OBJECT),
         cleanup_mem);
 

@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright (c) 2021-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: MIT
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -31,6 +31,7 @@
 #include "platform/chipset/chipset.h"
 #include "ctrl/ctrl2080/ctrl2080bus.h"
 #include "kernel/gpu/nvlink/kernel_nvlink.h"
+#include "gpu_mgr/gpu_mgr.h"
 
 #include "published/hopper/gh100/dev_xtl_ep_pcfg_gpu.h"
 
@@ -944,7 +945,6 @@ kbifDoFunctionLevelReset_GH100
     NV_STATUS  status = NV_OK;
     NvU32      flrDevInitTimeout;
     NvU32      flrDevInitTimeoutScale = pKernelBif->flrDevInitTimeoutScale;
-
     KernelFsp *pKernelFsp = GPU_GET_KERNEL_FSP(pGpu);
 
     // If this is non-windows platform or non-ESXi, we already use OS based interface
@@ -1002,6 +1002,19 @@ kbifDoFunctionLevelReset_GH100
     flrDevInitTimeout = BIF_FLR_DEVINIT_COMPLETION_TIMEOUT_DEFAULT *
                         flrDevInitTimeoutScale;
 
+    if (!gpumgrWaitForBarFirewall(
+            gpuGetDomain(pGpu),
+            gpuGetBus(pGpu),
+            gpuGetDevice(pGpu),
+            0,
+            pGpu->idInfo.PCIDeviceID,
+            pGpu->idInfo.PCISubDeviceID))
+    {
+        status = NV_ERR_INVALID_STATE;
+        NV_ASSERT_FAILED("Timed out waiting for devinit to complete\n");
+        goto kbifDoFunctionLevelReset_GH100_exit;
+    }
+
     //
     // After CRS_TIMEOUT, HW will auto-clear SEND_CRS bit which means config cycles
     // will succeed but it is still possible that devinit is not complete yet.
@@ -1044,6 +1057,7 @@ kbifDoFunctionLevelReset_GH100
         {
             status = kfspWaitForSecureBoot_HAL(pGpu, pKernelFsp);
         }
+
         if (status != NV_OK)
         {
             DBG_BREAKPOINT();
@@ -1822,6 +1836,7 @@ kbifIsC2CP2PSupported_GH100
             return NV_FALSE;
         }
     }
+
 
     if (!pKernelBif0->getProperty(pKernelBif0, PDB_PROP_KBIF_IS_C2C_LINK_UP) ||
         !pKernelBif1->getProperty(pKernelBif1, PDB_PROP_KBIF_IS_C2C_LINK_UP))

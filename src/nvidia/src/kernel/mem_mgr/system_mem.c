@@ -39,17 +39,19 @@
 #include "kernel/gpu/rc/kernel_rc.h"
 #include "Nvcm.h"
 
+#include "gpu/mem_mgr/ce_utils.h"
+
 #include "class/cl003e.h" // NV01_MEMORY_SYSTEM
 
 static NvU64
-_sysmemGetNextPageSize
+_sysmemGetNextSmallerPageSize
 (
     OBJGPU *pGpu,
     NvU32  *pAttr,
     NvU32  *pAttr2
 )
 {
-    NvU64 pageSize;
+    NvU64 pageSize = 0ULL;
     NvU64 nextPageSize;
 
     switch (DRF_VAL(OS32, _ATTR, _PAGE_SIZE, *pAttr))
@@ -72,9 +74,6 @@ _sysmemGetNextPageSize
                     break;
                 case NVOS32_ATTR2_PAGE_SIZE_HUGE_256GB:
                     pageSize = RM_PAGE_SIZE_256G;
-                    break;
-                default:
-                    NV_ASSERT_OR_RETURN(0, 0);
             }
             break;
         default:
@@ -311,7 +310,7 @@ sysmemConstruct_IMPL
             if (bRetry)
             {
                 NvU64 pageSize;
-                pageSize = _sysmemGetNextPageSize(pGpu, &pAllocData->attr, &pAllocData->attr2);
+                pageSize = _sysmemGetNextSmallerPageSize(pGpu, &pAllocData->attr, &pAllocData->attr2);
                 if (pageSize == 0)
                 {
                     NV_CHECK_OK_OR_GOTO(rmStatus, LEVEL_ERROR, rmStatus, failed_destroy_memdesc);
@@ -321,6 +320,8 @@ sysmemConstruct_IMPL
                 // Freeing memdescs to avoid leaks on retry.
                 memdescFree(pMemDesc);
                 memdescDestroy(pMemDesc);
+
+                pAllocRequest->pMemDesc = pMemDesc = NULL;
             }
             else
             {
@@ -333,8 +334,6 @@ sysmemConstruct_IMPL
             bRetry = NV_FALSE;
         }
     } while (bRetry);
-
-    offsetOut = 0;
 
     if (FLD_TEST_DRF(OS32, _ATTR2, _NISO_DISPLAY, _YES, pAllocData->attr2))
     {
@@ -792,3 +791,50 @@ failed:
     return status;
 }
 
+void sysmemDestruct_IMPL(SystemMemory *pSystemMemory)
+{
+    Memory             *pMemory  = staticCast(pSystemMemory, Memory);
+    NvHandle            hClient  = RES_GET_CLIENT_HANDLE(pMemory);
+    NvHandle            hParent  = RES_GET_PARENT_HANDLE(pMemory);
+    NvHandle            hMemory  = RES_GET_HANDLE(pMemory);
+    MEMORY_DESCRIPTOR  *pMemDesc = pMemory->pMemDesc;
+    OBJGPU             *pGpu     = pMemDesc->pGpu;
+
+    if (pMemDesc == NULL || pMemDesc->DupCount > 1)
+        return;
+
+    if (pGpu != NULL && pMemory->pHwResource != NULL && pMemory->pHwResource->hwResId != 0)
+    {
+        MemoryManager *pMemoryManager = GPU_GET_MEMORY_MANAGER(pGpu);
+
+        NV_ASSERT(pMemoryManager->pCeUtils != NULL);
+
+        if (pMemoryManager->pCeUtils != NULL)
+        {
+            CEUTILS_MEMSET_PARAMS params =
+                { .pMemDesc = pMemDesc, .length = pMemDesc->Size, .flags = NV0050_CTRL_MEMSET_FLAGS_PIPELINED};
+
+            NV_ASSERT_OK(ceutilsMemset(pMemoryManager->pCeUtils, &params));
+        }
+    }
+    else
+    {
+        NV_ASSERT(!memmgrIsKind_HAL(GPU_GET_MEMORY_MANAGER(pGpu), FB_IS_KIND_COMPRESSIBLE,
+                                    memdescGetPteKind(pMemDesc)));
+    }
+
+    memDestructCommon(pMemory);
+
+    memdescFree(pMemDesc);
+
+    memdescDestroy(pMemDesc);
+
+    // if the allocation is RPC-ed, free using RPC
+    if (pMemory->bRpcAlloc && (IS_VIRTUAL(pGpu) || IS_FW_CLIENT(pGpu)))
+    {
+        NV_STATUS status = NV_OK;
+
+        NV_RM_RPC_FREE(pGpu, hClient, hParent, hMemory, status);
+        NV_ASSERT((status == NV_OK) || (status == NV_ERR_GPU_IN_FULLCHIP_RESET));
+    }
+}

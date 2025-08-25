@@ -134,19 +134,17 @@ const struct NVOC_CLASS_DEF __nvoc_class_def_TimerApi =
     /*pExportInfo=*/        &__nvoc_export_info__TimerApi
 };
 
-// By default, all exported methods are enabled.
 #if !defined(NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG)
 #define NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(x)      (0)
 #endif
 
-// Exported method array
 static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_TimerApi[] = 
 {
     {               /*  [0] */
 #if NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
         /*pFunc=*/      (void (*)(void)) NULL,
 #else
-        /*pFunc=*/      (void (*)(void)) &tmrapiCtrlCmdTmrSetAlarmNotify_IMPL,
+        /*pFunc=*/      (void (*)(void)) tmrapiCtrlCmdTmrSetAlarmNotify_IMPL,
 #endif // NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
         /*flags=*/      0x8u,
         /*accessRight=*/0x0u,
@@ -157,6 +155,7 @@ static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_TimerApi
         /*func=*/       "tmrapiCtrlCmdTmrSetAlarmNotify"
 #endif
     },
+
 };
 
 
@@ -471,7 +470,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__TimerApi =
     /*pExportEntries=*/ __nvoc_exported_method_def_TimerApi
 };
 
-void __nvoc_tmrapiDestruct(TimerApi*);
 void __nvoc_dtor_GpuResource(GpuResource*);
 void __nvoc_dtor_Notifier(Notifier*);
 void __nvoc_dtor_TimerApi(TimerApi *pThis) {
@@ -512,11 +510,18 @@ __nvoc_ctor_TimerApi_exit:
 // Vtable initialization
 static void __nvoc_init_funcTable_TimerApi_1(TimerApi *pThis) {
     PORT_UNREFERENCED_VARIABLE(pThis);
-} // End __nvoc_init_funcTable_TimerApi_1
+
+    // tmrapiCtrlCmdTmrSetAlarmNotify -- exported (id=0x40110)
+#if !NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
+    pThis->__tmrapiCtrlCmdTmrSetAlarmNotify__ = &tmrapiCtrlCmdTmrSetAlarmNotify_IMPL;
+#endif
+} // End __nvoc_init_funcTable_TimerApi_1 with approximately 1 basic block(s).
 
 
-// Initialize vtable(s) for 30 virtual method(s).
+// Initialize vtable(s) for 31 virtual method(s).
 void __nvoc_init_funcTable_TimerApi(TimerApi *pThis) {
+
+    // Initialize vtable(s) with 1 per-object function pointer(s).
     __nvoc_init_funcTable_TimerApi_1(pThis);
 }
 

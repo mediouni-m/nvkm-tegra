@@ -79,25 +79,43 @@ _knvlinkFilterDiscoveredLinks
     KernelNvlink *pKernelNvlink
 )
 {
+    NVLINK_BIT_VECTOR localBitVector;
     // Ensure any vbios disabled links are removed from discovered
     if (pKernelNvlink->vbiosDisabledLinkMask)
     {
+        //
         // Update the link mask if overridden through vbios
-        pKernelNvlink->discoveredLinks &= ~(pKernelNvlink->vbiosDisabledLinkMask);
+        // TODO: update to bitVectorXor when vbiosDisabledLinkMask is updated to
+        //          NVLINK_BIT_VECTOR
+        //
+        bitVectorClrAll(&localBitVector);
+        NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+                convertMaskToBitVector(~(pKernelNvlink->vbiosDisabledLinkMask),
+                                        &localBitVector));
 
-        NV_PRINTF(LEVEL_INFO,
-                  "Links discovered after VBIOS overrides = 0x%llx\n",
-                  KNVLINK_GET_MASK(pKernelNvlink, discoveredLinks, 64));
+        bitVectorAnd(&pKernelNvlink->discoveredLinks, &pKernelNvlink->discoveredLinks, &localBitVector);
+
+        NV_BITVECTOR_PRINT(
+            NV_PRINTF(LEVEL_INFO, "Discovered Links:\n"),
+            &pKernelNvlink->discoveredLinks);
     }
 
     // Filter links that are disabled through regkey overrides
     if (pKernelNvlink->regkeyDisabledLinksMask)
     {
-        pKernelNvlink->discoveredLinks &= ~(pKernelNvlink->regkeyDisabledLinksMask);
+        //
+        // TODO: update to bitVectorXor when vbiosDisabledLinkMask is updated to
+        //          NVLINK_BIT_VECTOR
+        //
+        bitVectorClrAll(&localBitVector);
+        NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+                convertMaskToBitVector(~(pKernelNvlink->regkeyDisabledLinksMask),
+                                        &localBitVector));
+        bitVectorAnd(&pKernelNvlink->discoveredLinks, &pKernelNvlink->discoveredLinks, &localBitVector);
 
-        NV_PRINTF(LEVEL_INFO,
-                  "Links after applying disable links regkey = 0x%llx\n",
-                  KNVLINK_GET_MASK(pKernelNvlink, discoveredLinks, 64));
+            NV_BITVECTOR_PRINT(
+                NV_PRINTF(LEVEL_INFO, "Links after applying disable links regkey\n"),
+                &pKernelNvlink->discoveredLinks);
     }
 
     return NV_OK;
@@ -135,7 +153,7 @@ _knvlinkFilterIoctrls
         NvU32 localDiscoveredLinks = kioctrlGetLocalDiscoveredLinks(pGpu, pKernelIoctrl);
 
         localDiscoveredLinks &=
-            kioctrlGetGlobalToLocalMask(pGpu, pKernelIoctrl, KNVLINK_GET_MASK(pKernelNvlink, discoveredLinks, 32));
+            kioctrlGetGlobalToLocalMask(pGpu, pKernelIoctrl, KNVLINK_BITVECTOR_TO_MASK(pKernelNvlink, discoveredLinks, 32));
 
         // No need to handle the IOCTRL if no links are being enabled
         if (localDiscoveredLinks == 0x0)
@@ -167,6 +185,9 @@ knvlinkConstructEngine_IMPL
 {
     NV_STATUS status    = NV_OK;
     NvU32     ioctrlIdx = 0;
+
+    // Must clear out all BIT_VECTOR masks to initialize them to 0
+    bitVectorClrAll(&pKernelNvlink->discoveredLinks);
 
     // Initialize the nvlink core library
     knvlinkCoreDriverLoadWar(pGpu, pKernelNvlink);
@@ -359,6 +380,7 @@ knvlinkStateLoad_IMPL
     NvU64             preInitializedLinks;
     NvU32             i;
     OBJTMR            *pTmr = GPU_GET_TIMER(pGpu);
+    NVLINK_BIT_VECTOR localBitVector;
 
     //
     // If we are on the resume path, nvlinkIsPresent will not be called,
@@ -441,10 +463,15 @@ knvlinkStateLoad_IMPL
     }
 
     // Remove the init disabled links from the discovered links mask
-    pKernelNvlink->discoveredLinks &= ~((NvU64)pKernelNvlink->initDisabledLinksMask);
+    bitVectorClrAll(&localBitVector);
+
+    NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+        convertMaskToBitVector(~((NvU64)pKernelNvlink->initDisabledLinksMask), &localBitVector));
+
+    bitVectorAnd(&pKernelNvlink->discoveredLinks, &pKernelNvlink->discoveredLinks, &localBitVector);
 
     // Track un-connected links, we assume all discovered links are connected.
-    pKernelNvlink->connectedLinksMask = KNVLINK_GET_MASK(pKernelNvlink, discoveredLinks, 32);
+    pKernelNvlink->connectedLinksMask = KNVLINK_BITVECTOR_TO_MASK(pKernelNvlink, discoveredLinks, 32);
 
     // Initialize initializedLinks to 0 (assume no links initialized)
     pKernelNvlink->initializedLinks = 0;
@@ -475,7 +502,7 @@ knvlinkStateLoad_IMPL
     // At this point, the discovered links mask is filtered. If there are no
     // discovered links, then we skip the rest of the steps.
     //
-    if (pKernelNvlink->discoveredLinks == 0)
+    if (bitVectorTestAllCleared(&pKernelNvlink->discoveredLinks))
     {
         goto knvlinkStateLoad_end;
     }
@@ -498,7 +525,7 @@ knvlinkStateLoad_IMPL
     //
     if (pKernelNvlink->bRegistryLinkOverride)
     {
-        pKernelNvlink->enabledLinks = KNVLINK_GET_MASK(pKernelNvlink, discoveredLinks, 64) &
+        pKernelNvlink->enabledLinks = KNVLINK_BITVECTOR_TO_MASK(pKernelNvlink, discoveredLinks, 64) &
                                       KNVLINK_GET_MASK(pKernelNvlink, registryLinkMask, 64);
     }
     else if (bMIGNvLinkP2PDisabled)
@@ -508,7 +535,7 @@ knvlinkStateLoad_IMPL
     }
     else
     {
-        pKernelNvlink->enabledLinks = KNVLINK_GET_MASK(pKernelNvlink, discoveredLinks, 64);
+        pKernelNvlink->enabledLinks = KNVLINK_BITVECTOR_TO_MASK(pKernelNvlink, discoveredLinks, 64);
     }
 
     // Sense NVLink bridge presence and remove links on missing bridges.
@@ -865,6 +892,7 @@ knvlinkStatePostUnload_IMPL
 {
     OBJSYS    *pSys   = SYS_GET_INSTANCE();
     NV_STATUS  status = NV_OK;
+
 #if defined(INCLUDE_NVLINK_LIB)
     NvU32 linkId = 0;
 #endif
@@ -981,6 +1009,13 @@ knvlinkStatePostUnload_IMPL
 
     listDestroy(&pKernelNvlink->faultUpLinks);
 
+    // If Nvlink encryption is enabled, clear the NVLE boolean state
+    status = knvlinkClearEncryptionKeys(pGpu, pKernelNvlink);
+    if ((status != NV_OK) && (status != NV_ERR_NOT_SUPPORTED))
+    {
+        NV_PRINTF(LEVEL_ERROR, "Failed to clear NVLE keys for the GPU\n");
+    }
+
 knvlinkStatePostUnload_end:
 
     _knvlinkPurgeState(pGpu, pKernelNvlink);
@@ -1013,7 +1048,7 @@ _knvlinkPurgeState
     NvBool bMIGNvLinkP2PDisabled = ((pKernelMIGManager != NULL) &&
                           !kmigmgrIsMIGNvlinkP2PSupported(pGpu, pKernelMIGManager));
 
-    FOR_EACH_INDEX_IN_MASK(32, linkId, KNVLINK_GET_MASK(pKernelNvlink, discoveredLinks, 32))
+    FOR_EACH_IN_BITVECTOR(&pKernelNvlink->discoveredLinks, linkId)
     {
         if ((pKernelNvlink->nvlinkLinks[linkId].pTmrEvent != NULL) && (pTmr != NULL))
         {
@@ -1021,7 +1056,7 @@ _knvlinkPurgeState
             pKernelNvlink->nvlinkLinks[linkId].pTmrEvent = NULL;
         }
     }
-    FOR_EACH_INDEX_IN_MASK_END;
+    FOR_EACH_IN_BITVECTOR_END();
 
     // RM disables NVLink at runtime in Hopper so device un-registration can't be skipped
     if (!IsGH100orBetter(pGpu))

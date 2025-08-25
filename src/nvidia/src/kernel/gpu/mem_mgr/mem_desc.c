@@ -1140,11 +1140,15 @@ memdescAlloc
             break;
         case ADDR_FBMEM:
         {
-            // On 0FB GSP, all FB allocations go to kernel-allocated sysmem heap
-            if (RMCFG_FEATURE_PLATFORM_GSP && pGpu->getProperty(pGpu, PDB_PROP_GPU_ZERO_FB))
+            //
+            // On 0FB configs, all FB allocations go to kernel-allocated sysmem heap
+            // TODO: Bug 5248693: Fail this allocation after moving all usages to addressSpace
+            // based on config
+            //
+            if (pGpu->getProperty(pGpu, PDB_PROP_GPU_ZERO_FB))
             {
                 NV_PRINTF(LEVEL_WARNING,
-                          "WARNING FB alloc on GSP Firmware moved to sysmem\n");
+                          "WARNING FB alloc on ZERO_FB config moved to sysmem\n");
                 pMemDesc->_addressSpace = ADDR_SYSMEM;
                 break;
             }
@@ -3588,6 +3592,10 @@ memdescSetHeapOffset
     NV_ASSERT(!memdescHasSubDeviceMemDescs(pMemDesc));
     pMemDesc->_flags      |= MEMDESC_FLAGS_FIXED_ADDRESS_ALLOCATE;
     pMemDesc->_pteArray[0] = fbOffset;
+    NV_ASSERT_OR_RETURN_VOID(
+        memdescSetAllocSizeFields(pMemDesc,
+                NV_ALIGN_UP64(pMemDesc->ActualSize, pMemDesc->pageArrayGranularity),
+                pMemDesc->pageArrayGranularity) == NV_OK);
 }
 
 /*!
@@ -3701,7 +3709,7 @@ void memdescPrintMemdesc
     const char        *pPrefixMessage
 )
 {
-#if NV_PRINTF_ENABLED
+#if 0
     NvU32 i;
 
     if ((DBG_RMMSG_CHECK(LEVEL_NOTICE) == 0) || (pPrefixMessage == NULL) || (pMemDesc == NULL))

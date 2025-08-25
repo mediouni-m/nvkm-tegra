@@ -163,48 +163,7 @@ NV_STATUS __nvoc_objCreate_KernelCrashCatEngine(KernelCrashCatEngine**, Dynamic*
     __nvoc_objCreate_KernelCrashCatEngine((ppNewObj), staticCast((pParent), Dynamic), (createFlags))
 
 
-// Wrapper macros for implementation functions
-NV_STATUS kcrashcatEngineConfigure_IMPL(struct KernelCrashCatEngine *arg_this, KernelCrashCatEngineConfig *pEngConfig);
-#ifdef __nvoc_kernel_crashcat_engine_h_disabled
-static inline NV_STATUS kcrashcatEngineConfigure(struct KernelCrashCatEngine *arg_this, KernelCrashCatEngineConfig *pEngConfig) {
-    NV_ASSERT_FAILED_PRECOMP("KernelCrashCatEngine was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_kernel_crashcat_engine_h_disabled
-#define kcrashcatEngineConfigure(arg_this, pEngConfig) kcrashcatEngineConfigure_IMPL(arg_this, pEngConfig)
-#endif // __nvoc_kernel_crashcat_engine_h_disabled
-
-MEMORY_DESCRIPTOR * kcrashcatEngineGetQueueMemDesc_IMPL(struct KernelCrashCatEngine *arg_this);
-#ifdef __nvoc_kernel_crashcat_engine_h_disabled
-static inline MEMORY_DESCRIPTOR * kcrashcatEngineGetQueueMemDesc(struct KernelCrashCatEngine *arg_this) {
-    NV_ASSERT_FAILED_PRECOMP("KernelCrashCatEngine was disabled!");
-    return NULL;
-}
-#else // __nvoc_kernel_crashcat_engine_h_disabled
-#define kcrashcatEngineGetQueueMemDesc(arg_this) kcrashcatEngineGetQueueMemDesc_IMPL(arg_this)
-#endif // __nvoc_kernel_crashcat_engine_h_disabled
-
-NV_STATUS kcrashcatEngineRegisterCrashBuffer_IMPL(struct KernelCrashCatEngine *arg_this, MEMORY_DESCRIPTOR *arg2);
-#ifdef __nvoc_kernel_crashcat_engine_h_disabled
-static inline NV_STATUS kcrashcatEngineRegisterCrashBuffer(struct KernelCrashCatEngine *arg_this, MEMORY_DESCRIPTOR *arg2) {
-    NV_ASSERT_FAILED_PRECOMP("KernelCrashCatEngine was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_kernel_crashcat_engine_h_disabled
-#define kcrashcatEngineRegisterCrashBuffer(arg_this, arg2) kcrashcatEngineRegisterCrashBuffer_IMPL(arg_this, arg2)
-#endif // __nvoc_kernel_crashcat_engine_h_disabled
-
-void kcrashcatEngineUnregisterCrashBuffer_IMPL(struct KernelCrashCatEngine *arg_this, MEMORY_DESCRIPTOR *arg2);
-#ifdef __nvoc_kernel_crashcat_engine_h_disabled
-static inline void kcrashcatEngineUnregisterCrashBuffer(struct KernelCrashCatEngine *arg_this, MEMORY_DESCRIPTOR *arg2) {
-    NV_ASSERT_FAILED_PRECOMP("KernelCrashCatEngine was disabled!");
-}
-#else // __nvoc_kernel_crashcat_engine_h_disabled
-#define kcrashcatEngineUnregisterCrashBuffer(arg_this, arg2) kcrashcatEngineUnregisterCrashBuffer_IMPL(arg_this, arg2)
-#endif // __nvoc_kernel_crashcat_engine_h_disabled
-
-
-// Wrapper macros for halified functions
+// Wrapper macros
 #define kcrashcatEngineConfigured_FNPTR(arg_this) arg_this->__nvoc_metadata_ptr->vtable.__kcrashcatEngineConfigured__
 #define kcrashcatEngineConfigured(arg_this) kcrashcatEngineConfigured_DISPATCH(arg_this)
 #define kcrashcatEngineUnload_FNPTR(arg_this) arg_this->__nvoc_metadata_ptr->vtable.__kcrashcatEngineUnload__
@@ -338,6 +297,49 @@ NvU32 kcrashcatEngineGetWFL0Offset_TU102(struct KernelCrashCatEngine *arg1);
 static inline NvU32 kcrashcatEngineGetWFL0Offset_c067f9(struct KernelCrashCatEngine *arg1) {
     NV_ASSERT_OR_RETURN_PRECOMP(0, 0);
 }
+
+NV_STATUS kcrashcatEngineConfigure_IMPL(struct KernelCrashCatEngine *arg1, KernelCrashCatEngineConfig *pEngConfig);
+
+#ifdef __nvoc_kernel_crashcat_engine_h_disabled
+static inline NV_STATUS kcrashcatEngineConfigure(struct KernelCrashCatEngine *arg1, KernelCrashCatEngineConfig *pEngConfig) {
+    NV_ASSERT_FAILED_PRECOMP("KernelCrashCatEngine was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_kernel_crashcat_engine_h_disabled
+#define kcrashcatEngineConfigure(arg1, pEngConfig) kcrashcatEngineConfigure_IMPL(arg1, pEngConfig)
+#endif //__nvoc_kernel_crashcat_engine_h_disabled
+
+MEMORY_DESCRIPTOR *kcrashcatEngineGetQueueMemDesc_IMPL(struct KernelCrashCatEngine *arg1);
+
+#ifdef __nvoc_kernel_crashcat_engine_h_disabled
+static inline MEMORY_DESCRIPTOR *kcrashcatEngineGetQueueMemDesc(struct KernelCrashCatEngine *arg1) {
+    NV_ASSERT_FAILED_PRECOMP("KernelCrashCatEngine was disabled!");
+    return NULL;
+}
+#else //__nvoc_kernel_crashcat_engine_h_disabled
+#define kcrashcatEngineGetQueueMemDesc(arg1) kcrashcatEngineGetQueueMemDesc_IMPL(arg1)
+#endif //__nvoc_kernel_crashcat_engine_h_disabled
+
+NV_STATUS kcrashcatEngineRegisterCrashBuffer_IMPL(struct KernelCrashCatEngine *arg1, MEMORY_DESCRIPTOR *arg2);
+
+#ifdef __nvoc_kernel_crashcat_engine_h_disabled
+static inline NV_STATUS kcrashcatEngineRegisterCrashBuffer(struct KernelCrashCatEngine *arg1, MEMORY_DESCRIPTOR *arg2) {
+    NV_ASSERT_FAILED_PRECOMP("KernelCrashCatEngine was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_kernel_crashcat_engine_h_disabled
+#define kcrashcatEngineRegisterCrashBuffer(arg1, arg2) kcrashcatEngineRegisterCrashBuffer_IMPL(arg1, arg2)
+#endif //__nvoc_kernel_crashcat_engine_h_disabled
+
+void kcrashcatEngineUnregisterCrashBuffer_IMPL(struct KernelCrashCatEngine *arg1, MEMORY_DESCRIPTOR *arg2);
+
+#ifdef __nvoc_kernel_crashcat_engine_h_disabled
+static inline void kcrashcatEngineUnregisterCrashBuffer(struct KernelCrashCatEngine *arg1, MEMORY_DESCRIPTOR *arg2) {
+    NV_ASSERT_FAILED_PRECOMP("KernelCrashCatEngine was disabled!");
+}
+#else //__nvoc_kernel_crashcat_engine_h_disabled
+#define kcrashcatEngineUnregisterCrashBuffer(arg1, arg2) kcrashcatEngineUnregisterCrashBuffer_IMPL(arg1, arg2)
+#endif //__nvoc_kernel_crashcat_engine_h_disabled
 
 #undef PRIVATE_FIELD
 

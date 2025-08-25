@@ -352,17 +352,15 @@ NV_STATUS __nvoc_objCreate_KernelVgpuMgr(KernelVgpuMgr**, Dynamic*, NvU32);
     __nvoc_objCreate_KernelVgpuMgr((ppNewObj), staticCast((pParent), Dynamic), (createFlags))
 
 
-// Wrapper macros for implementation functions
-NV_STATUS kvgpumgrConstruct_IMPL(struct KernelVgpuMgr *arg_pKernelVgpuMgr);
-#define __nvoc_kvgpumgrConstruct(arg_pKernelVgpuMgr) kvgpumgrConstruct_IMPL(arg_pKernelVgpuMgr)
-
-void kvgpumgrDestruct_IMPL(struct KernelVgpuMgr *pKernelVgpuMgr);
-#define __nvoc_kvgpumgrDestruct(pKernelVgpuMgr) kvgpumgrDestruct_IMPL(pKernelVgpuMgr)
-
-
-// Wrapper macros for halified functions
+// Wrapper macros
 
 // Dispatch functions
+NV_STATUS kvgpumgrConstruct_IMPL(struct KernelVgpuMgr *arg_pKernelVgpuMgr);
+
+#define __nvoc_kvgpumgrConstruct(arg_pKernelVgpuMgr) kvgpumgrConstruct_IMPL(arg_pKernelVgpuMgr)
+void kvgpumgrDestruct_IMPL(struct KernelVgpuMgr *pKernelVgpuMgr);
+
+#define __nvoc_kvgpumgrDestruct(pKernelVgpuMgr) kvgpumgrDestruct_IMPL(pKernelVgpuMgr)
 #undef PRIVATE_FIELD
 
 

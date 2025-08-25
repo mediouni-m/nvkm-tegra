@@ -94,7 +94,10 @@
 #include <drm/drm_crtc_helper.h>
 #include <drm/drm_gem.h>
 #include <drm/drm_auth.h>
+
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
 #include <drm/drm_atomic_helper.h>
+#endif
 
 static int nv_drm_revoke_modeset_permission(struct drm_device *dev,
                                             struct drm_file *filep,
@@ -140,6 +143,8 @@ static char* nv_get_transfer_function_name(
             return "Default";
     }
 };
+
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
 
 #if defined(NV_DRM_OUTPUT_POLL_CHANGED_PRESENT)
 static void nv_drm_output_poll_changed(struct drm_device *dev)
@@ -325,8 +330,8 @@ done:
 
 static int nv_drm_disp_cmp (const void *l, const void *r)
 {
-    struct nv_drm_mst_display_info *l_info = (struct nv_drm_mst_display_info *)l;
-    struct nv_drm_mst_display_info *r_info = (struct nv_drm_mst_display_info *)r;
+    const struct nv_drm_mst_display_info *l_info = (const struct nv_drm_mst_display_info *)l;
+    const struct nv_drm_mst_display_info *r_info = (const struct nv_drm_mst_display_info *)r;
 
     return strcmp(l_info->dpAddress, r_info->dpAddress);
 }
@@ -479,6 +484,8 @@ static void nv_drm_enumerate_encoders_and_connectors
         }
     }
 }
+
+#endif /* NV_DRM_ATOMIC_MODESET_AVAILABLE */
 
 /*!
  * 'NV_DRM_OUT_FENCE_PTR' is an atomic per-plane property that clients can use
@@ -640,6 +647,7 @@ static int nv_drm_create_properties(struct nv_drm_device *nv_dev)
     return 0;
 }
 
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
 /*
  * We can't just call drm_kms_helper_hotplug_event directly because
  * fbdev_generic may attempt to set a mode from inside the hotplug event
@@ -658,13 +666,16 @@ static void nv_drm_handle_hotplug_event(struct work_struct *work)
 
     drm_kms_helper_hotplug_event(nv_dev->dev);
 }
+#endif
 
 static int nv_drm_dev_load(struct drm_device *dev)
 {
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
     struct NvKmsKapiDevice *pDevice;
 
     struct NvKmsKapiAllocateDeviceParams allocateDeviceParams;
     struct NvKmsKapiDeviceResourcesInfo resInfo;
+#endif /* defined(NV_DRM_ATOMIC_MODESET_AVAILABLE) */
     NvU64 kind;
     NvU64 gen;
     int i;
@@ -673,6 +684,8 @@ static int nv_drm_dev_load(struct drm_device *dev)
     struct nv_drm_device *nv_dev = to_nv_device(dev);
 
     NV_DRM_DEV_LOG_INFO(nv_dev, "Loading driver");
+
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
 
     if (!drm_core_check_feature(dev, DRIVER_MODESET)) {
         return 0;
@@ -826,16 +839,22 @@ static int nv_drm_dev_load(struct drm_device *dev)
 
     mutex_unlock(&nv_dev->lock);
 
+#endif /* NV_DRM_ATOMIC_MODESET_AVAILABLE */
+
     return 0;
 }
 
 static void nv_drm_dev_unload(struct drm_device *dev)
 {
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
     struct NvKmsKapiDevice *pDevice = NULL;
+#endif
 
     struct nv_drm_device *nv_dev = to_nv_device(dev);
 
     NV_DRM_DEV_LOG_INFO(nv_dev, "Unloading driver");
+
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
 
     if (!drm_core_check_feature(dev, DRIVER_MODESET)) {
         return;
@@ -879,7 +898,11 @@ static void nv_drm_dev_unload(struct drm_device *dev)
     mutex_unlock(&nv_dev->lock);
 
     nvKms->freeDevice(pDevice);
+
+#endif /* NV_DRM_ATOMIC_MODESET_AVAILABLE */
 }
+
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
 
 static int __nv_drm_master_set(struct drm_device *dev,
                                struct drm_file *file_priv, bool from_open)
@@ -1008,6 +1031,7 @@ void nv_drm_master_drop(struct drm_device *dev, struct drm_file *file_priv)
         }
     }
 }
+#endif /* NV_DRM_ATOMIC_MODESET_AVAILABLE */
 
 static int nv_drm_get_dev_info_ioctl(struct drm_device *dev,
                                      void *data, struct drm_file *filep)
@@ -1029,6 +1053,7 @@ static int nv_drm_get_dev_info_ioctl(struct drm_device *dev,
     params->supports_sync_fd = false;
     params->supports_semsurf = false;
 
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
     /* Memory allocation and semaphore surfaces are only supported
      * if the modeset = 1 parameter is set */
     if (nv_dev->pDevice != NULL) {
@@ -1042,6 +1067,7 @@ static int nv_drm_get_dev_info_ioctl(struct drm_device *dev,
             params->supports_sync_fd = true;
         }
     }
+#endif /* defined(NV_DRM_ATOMIC_MODESET_AVAILABLE) */
 
     return 0;
 }
@@ -1093,6 +1119,7 @@ int nv_drm_get_client_capability_ioctl(struct drm_device *dev,
     return 0;
 }
 
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
 static bool nv_drm_connector_is_dpy_id(struct drm_connector *connector,
                                        NvU32 dpyId)
 {
@@ -1530,6 +1557,7 @@ static void nv_drm_postclose(struct drm_device *dev, struct drm_file *filep)
         nv_drm_revoke_modeset_permission(dev, filep, 0);
     }
 }
+#endif /* NV_DRM_ATOMIC_MODESET_AVAILABLE */
 
 static int nv_drm_open(struct drm_device *dev, struct drm_file *filep)
 {
@@ -1716,7 +1744,9 @@ static const struct file_operations nv_drm_fops = {
     .compat_ioctl   = drm_compat_ioctl,
 #endif
 
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
     .mmap           = nv_drm_mmap,
+#endif
 
     .poll           = drm_poll,
     .read           = drm_read,
@@ -1729,9 +1759,12 @@ static const struct file_operations nv_drm_fops = {
 };
 
 static const struct drm_ioctl_desc nv_drm_ioctls[] = {
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
     DRM_IOCTL_DEF_DRV(NVIDIA_GEM_IMPORT_NVKMS_MEMORY,
                       nv_drm_gem_import_nvkms_memory_ioctl,
                       DRM_RENDER_ALLOW|DRM_UNLOCKED),
+#endif /* NV_DRM_ATOMIC_MODESET_AVAILABLE */
+
     DRM_IOCTL_DEF_DRV(NVIDIA_GEM_IMPORT_USERSPACE_MEMORY,
                       nv_drm_gem_import_userspace_memory_ioctl,
                       DRM_RENDER_ALLOW|DRM_UNLOCKED),
@@ -1782,6 +1815,7 @@ static const struct drm_ioctl_desc nv_drm_ioctls[] = {
                       nv_drm_get_client_capability_ioctl,
                       0),
 
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
     DRM_IOCTL_DEF_DRV(NVIDIA_GET_CRTC_CRC32,
                       nv_drm_get_crtc_crc32_ioctl,
                       DRM_RENDER_ALLOW|DRM_UNLOCKED),
@@ -1815,6 +1849,7 @@ static const struct drm_ioctl_desc nv_drm_ioctls[] = {
     DRM_IOCTL_DEF_DRV(NVIDIA_REVOKE_PERMISSIONS,
                       nv_drm_revoke_permission_ioctl,
                       DRM_UNLOCKED|DRM_MASTER),
+#endif /* NV_DRM_ATOMIC_MODESET_AVAILABLE */
 };
 
 static struct drm_driver nv_drm_driver = {
@@ -1888,7 +1923,9 @@ static struct drm_driver nv_drm_driver = {
     .gem_prime_res_obj      = nv_drm_gem_prime_res_obj,
 #endif
 
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
     .postclose              = nv_drm_postclose,
+#endif
     .open                   = nv_drm_open,
 
     .fops                   = &nv_drm_fops,
@@ -1920,6 +1957,8 @@ static struct drm_driver nv_drm_driver = {
  */
 void nv_drm_update_drm_driver_features(void)
 {
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
+
     if (!nv_drm_modeset_module_param) {
         return;
     }
@@ -1934,6 +1973,7 @@ void nv_drm_update_drm_driver_features(void)
 #if defined(NV_DRM_DRIVER_HAS_DUMB_DESTROY)
     nv_drm_driver.dumb_destroy     = nv_drm_dumb_destroy;
 #endif /* NV_DRM_DRIVER_HAS_DUMB_DESTROY */
+#endif /* NV_DRM_ATOMIC_MODESET_AVAILABLE */
 }
 
 
@@ -1965,7 +2005,9 @@ void nv_drm_register_drm_device(const struct NvKmsKapiGpuInfo *gpu_info)
     nv_dev->gpu_info = gpu_info->gpuInfo;
     nv_dev->gpu_mig_device = gpu_info->migDevice;
 
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
     mutex_init(&nv_dev->lock);
+#endif
 
     /* Allocate DRM device */
 
@@ -2159,6 +2201,7 @@ void nv_drm_suspend_resume(NvBool suspend)
         }
     }
 
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
     nv_dev = dev_list;
 
     /*
@@ -2184,6 +2227,7 @@ void nv_drm_suspend_resume(NvBool suspend)
             drm_kms_helper_poll_enable(dev);
         }
     }
+#endif /* NV_DRM_ATOMIC_MODESET_AVAILABLE */
 
 done:
     mutex_unlock(&nv_drm_suspend_mutex);

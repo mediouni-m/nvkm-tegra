@@ -787,22 +787,12 @@ hdmiQueryFRLConfigC671(NVHDMIPKT_CLASS                         *pThis,
                           &frlParams);
 
     calcBppMinMax(pSrcCaps, pSinkCaps, pVidTransInfo, &bppMinX16, &bppMaxX16);
-
-    if (pClientCtrl->forceDisableDSC)
-    {
-        bCanUseDSC = NV_FALSE;
-    }
-    else
-    {
-        bCanUseDSC = evaluateIsDSCPossible(pThis, pSrcCaps, pSinkCaps, pVidTransInfo, &frlParams);
-    }
-
+    bCanUseDSC = evaluateIsDSCPossible(pThis, pSrcCaps, pSinkCaps, pVidTransInfo, &frlParams);
     const NvU32 numHeadsDrivingSink = pVidTransInfo->bDualHeadMode ? 2 : 1;
 
     // Input validation
     // Note, maxNumHztSlices src cap is per head. account for total number of heads driving the sink
     if ((pClientCtrl->forceFRLRate    && (pClientCtrl->frlRate > pSinkCaps->linkMaxFRLRate)) ||
-        (pClientCtrl->enableDSC       && pClientCtrl->forceDisableDSC) ||
         (pClientCtrl->enableDSC       && !bCanUseDSC) ||
         (pClientCtrl->forceSliceCount && (pClientCtrl->sliceCount > 
                                           (NvU32)(NV_MIN(pSrcCaps->dscCaps.maxNumHztSlices * numHeadsDrivingSink,

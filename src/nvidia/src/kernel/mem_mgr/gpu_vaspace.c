@@ -1270,128 +1270,6 @@ _gvaspaceGpuStateDestruct
     listDestroy(&pGpuState->reservedPageTableEntries);
 }
 
-static void
-_gvaspaceCleanupFlaDummyPagesForFlaRange
-(
-    OBJGVASPACE    *pGVAS,
-    OBJGPU         *pGpu,
-    GVAS_GPU_STATE *pGpuState
-)
-{
-    RM_API *pRmApi = rmapiGetInterface(RMAPI_API_LOCK_INTERNAL);
-    KernelBus *pKernelBus = GPU_GET_KERNEL_BUS(pGpu);
-
-    if (pGpuState->flaDummyPage.hMemory != NV01_NULL_OBJECT)
-    {
-        portMemSet(&pGpuState->flaDummyPage.pte, 0, sizeof(pGpuState->flaDummyPage.pte));
-        pRmApi->Free(pRmApi, pKernelBus->flaInfo.hClient, pGpuState->flaDummyPage.hMemory);
-        pGpuState->flaDummyPage.hMemory =  NV01_NULL_OBJECT;
-    }
-}
-
-static NV_STATUS
-_gvaspaceAllocateFlaDummyPagesForFlaRange
-(
-    OBJGVASPACE    *pGVAS,
-    OBJGPU         *pGpu,
-    GVAS_GPU_STATE *pGpuState
-)
-{
-    NV_STATUS                   status;
-    KernelGmmu                 *pKernelGmmu = GPU_GET_KERNEL_GMMU(pGpu);
-    KernelBus                  *pKernelBus  = GPU_GET_KERNEL_BUS(pGpu);
-    const GMMU_FMT_FAMILY      *pFam = kgmmuFmtGetFamily(pKernelGmmu, pGpuState->pFmt->version);
-    NvU64                       addr;
-    NvBool                      bAcquireLock = NV_FALSE;
-    RM_API                     *pRmApi = rmapiGetInterface(RMAPI_API_LOCK_INTERNAL);
-    NV_MEMORY_ALLOCATION_PARAMS memAllocParams;
-    RsClient                   *pClient;
-    Memory                     *pMemory;
-
-    if (!kbusIsFlaDummyPageEnabled(pKernelBus))
-        return NV_OK;
-
-    portMemSet(&memAllocParams, 0, sizeof(memAllocParams));
-    memAllocParams.owner     = VAS_EHEAP_OWNER_NVRM;
-    memAllocParams.size      = RM_PAGE_SIZE_64K;
-    memAllocParams.type      = NVOS32_TYPE_IMAGE;
-    memAllocParams.attr      = DRF_DEF(OS32, _ATTR, _LOCATION, _VIDMEM) |
-                               DRF_DEF(OS32, _ATTR, _PAGE_SIZE, _BIG) |
-                               DRF_DEF(OS32, _ATTR, _PHYSICALITY, _CONTIGUOUS);
-    memAllocParams.flags     = NVOS32_ALLOC_FLAGS_PERSISTENT_VIDMEM |
-                               NVOS32_ALLOC_FLAGS_ALIGNMENT_FORCE;
-    memAllocParams.alignment = RM_PAGE_SIZE_64K;
-
-    NV_ASSERT_OK_OR_GOTO(status,
-       serverutilGenResourceHandle(pKernelBus->flaInfo.hClient, &pGpuState->flaDummyPage.hMemory),
-       cleanup);
-
-    //
-    // Allocate memory using vidHeapControl
-    //
-    // vidHeapControl calls should happen outside GPU locks
-    // This is a PMA requirement as memory allocation calls may invoke eviction
-    // which UVM could get stuck behind GPU lock
-    //
-    if (rmDeviceGpuLockIsOwner(pGpu->gpuInstance) || rmGpuLockIsOwner())
-    {
-        rmDeviceGpuLocksRelease(pGpu, GPUS_LOCK_FLAGS_NONE, NULL);
-        bAcquireLock = NV_TRUE;
-        pRmApi = rmapiGetInterface(RMAPI_API_LOCK_INTERNAL);
-    }
-
-    status = pRmApi->AllocWithHandle(pRmApi, pKernelBus->flaInfo.hClient, pKernelBus->flaInfo.hSubDevice,
-                                    pGpuState->flaDummyPage.hMemory, NV01_MEMORY_LOCAL_USER,
-                                    &memAllocParams, sizeof(memAllocParams));
-
-    if (bAcquireLock)
-    {
-        // Reacquire the GPU locks
-        if (rmDeviceGpuLocksAcquire(pGpu, GPUS_LOCK_FLAGS_NONE, RM_LOCK_MODULES_MEM) != NV_OK)
-        {
-            NV_ASSERT(0);
-            status = NV_ERR_GENERIC;
-            goto cleanup;
-        }
-        bAcquireLock = NV_FALSE;
-    }
-
-    if (status != NV_OK)
-    {
-        NV_PRINTF(LEVEL_ERROR, "failed to allocate dummy page for FLA, status: %x\n", status);
-        goto cleanup;
-    }
-
-    NV_ASSERT_OK_OR_GOTO(status,
-                         serverGetClientUnderLock(&g_resServ, pKernelBus->flaInfo.hClient, &pClient),
-                         cleanup);
-
-    NV_ASSERT_OK_OR_GOTO(status,
-                         memGetByHandle(pClient, pGpuState->flaDummyPage.hMemory, &pMemory),
-                         cleanup);
-
-    // prefill the big pte
-    const GMMU_APERTURE pgAperture = kgmmuGetMemAperture(pKernelGmmu, pMemory->pMemDesc);
-
-    nvFieldSetBool(&pFam->pte.fldValid, NV_TRUE, pGpuState->flaDummyPage.pte.v8);
-    nvFieldSetBool(&pFam->pte.fldVolatile, memdescGetVolatility(pMemory->pMemDesc),
-                    pGpuState->flaDummyPage.pte.v8);
-    gmmuFieldSetAperture(&pFam->pte.fldAperture, pgAperture,
-                            pGpuState->flaDummyPage.pte.v8);
-
-    addr = kgmmuEncodePhysAddr(pKernelGmmu, pgAperture,
-                       memdescGetPtePhysAddr(pMemory->pMemDesc, AT_GPU, 0),
-                       NVLINK_INVALID_FABRIC_ADDR);
-
-    gmmuFieldSetAddress(gmmuFmtPtePhysAddrFld(&pFam->pte, pgAperture), addr, pGpuState->flaDummyPage.pte.v8);
-
-    return NV_OK;
-
-cleanup:
-    _gvaspaceCleanupFlaDummyPagesForFlaRange(pGVAS, pGpu, pGpuState);
-    return status;
-}
-
 NV_STATUS
 gvaspaceAlloc_IMPL
 (
@@ -1649,13 +1527,6 @@ gvaspaceAlloc_IMPL
             status = gvaspaceWalkUserCtxAcquire(pGVAS, pGpu, pVASBlock, &userCtx);
             NV_ASSERT_OR_ELSE(status == NV_OK, break);
 
-
-            if (pGVAS->flags & VASPACE_FLAGS_FLA)
-            {
-                // currently FLA VASpace is associated with only GPU.
-                NV_ASSERT(ONEBITSET(pVAS->gpuMask));
-                status = _gvaspaceAllocateFlaDummyPagesForFlaRange(pGVAS, pGpu, userCtx.pGpuState);
-            }
             // Loop over each page size requested by client.
             FOR_EACH_INDEX_IN_MASK(64, pageShift, pVASBlock->pageSizeLockMask)
             {
@@ -1690,10 +1561,6 @@ gvaspaceAlloc_IMPL
                 NV_STATUS acquireStatus = gvaspaceWalkUserCtxAcquire(pGVAS, pGpu, pVASBlock, &userCtx);
                 NV_ASSERT_OR_ELSE(acquireStatus == NV_OK, continue);
 
-                if (pGVAS->flags & VASPACE_FLAGS_FLA)
-                {
-                    _gvaspaceCleanupFlaDummyPagesForFlaRange(pGVAS, pGpu, userCtx.pGpuState);
-                }
                 // Loop over each page size requested by client during VA reservation.
                 FOR_EACH_INDEX_IN_MASK(64, pageShift, pVASBlock->pageSizeLockMask)
                 {
@@ -5145,13 +5012,6 @@ _gvaspaceReleaseUnreservedPTEs
         }
     }
 
-
-    if (pGVAS->flags & VASPACE_FLAGS_FLA)
-    {
-        // free the dummy vas block
-        _gvaspaceCleanupFlaDummyPagesForFlaRange(pGVAS, pGpu, userCtx.pGpuState);
-    }
-
     gvaspaceWalkUserCtxRelease(pGVAS, &userCtx);
 
     return status;
@@ -5289,7 +5149,7 @@ gvaspaceReserveMempool_IMPL
     if ((pGVAS->flags & VASPACE_FLAGS_PTETABLE_PMA_MANAGED) == 0)
         return NV_OK;
 
-    pGpuState   = gvaspaceGetGpuState(pGVAS, pGpu);
+    pGpuState = gvaspaceGetGpuState(pGVAS, pGpu);
     if ((pGpuState == NULL) ||
         (pGpuState->pPageTableMemPool == NULL))
         return NV_OK;

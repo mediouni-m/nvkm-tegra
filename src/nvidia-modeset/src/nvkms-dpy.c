@@ -100,23 +100,6 @@ static void DpyDisconnectEvo(NVDpyEvoPtr pDpyEvo, const NvBool bSendHdmiCapsToRm
     ClearEdid(pDpyEvo, bSendHdmiCapsToRm);
 }
 
-static void HdmiFrlSetConfig(NVDpyEvoRec *pDpyEvo)
-{
-    NVDispEvoRec *pDispEvo = pDpyEvo->pDispEvo;
-    NvU32 head;
-
-    if ((pDpyEvo->apiHead == NV_INVALID_HEAD) || !nvDpyIsHdmiEvo(pDpyEvo) ||
-            !nvHdmiDpySupportsFrl(pDpyEvo)) {
-        return;
-    }
-
-    head = nvGetPrimaryHwHead(pDispEvo, pDpyEvo->apiHead);
-
-    nvAssert(head != NV_INVALID_HEAD);
-
-    nvHdmiFrlSetConfig(pDispEvo, head);
-}
-
 static NvBool DpyConnectEvo(
     NVDpyEvoPtr pDpyEvo,
     struct NvKmsQueryDpyDynamicDataParams *pParams)
@@ -139,8 +122,6 @@ static NvBool DpyConnectEvo(
     }
 
     nvUpdateInfoFrames(pDpyEvo);
-
-    HdmiFrlSetConfig(pDpyEvo);
 
     return TRUE;
 }

@@ -203,7 +203,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__KernelNvlink =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_knvlinkDestruct(KernelNvlink*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_KernelNvlink(KernelNvlink *pThis) {
     __nvoc_knvlinkDestruct(pThis);

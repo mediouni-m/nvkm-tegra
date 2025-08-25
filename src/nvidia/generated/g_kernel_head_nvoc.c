@@ -82,6 +82,7 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__KernelHead =
 
 void __nvoc_dtor_Object(Object*);
 void __nvoc_dtor_KernelHead(KernelHead *pThis) {
+    __nvoc_kheadDestruct(pThis);
     __nvoc_dtor_Object(&pThis->__nvoc_base_Object);
     PORT_UNREFERENCED_VARIABLE(pThis);
 }

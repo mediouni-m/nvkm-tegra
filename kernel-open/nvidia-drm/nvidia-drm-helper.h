@@ -63,6 +63,8 @@ nv_drm_prime_pages_to_sg(struct drm_device *dev,
 #endif
 }
 
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
+
 /*
  * drm_for_each_connector(), drm_for_each_crtc(), drm_for_each_fb(),
  * drm_for_each_encoder and drm_for_each_plane() were added by kernel
@@ -466,6 +468,8 @@ struct drm_color_ctm_3x4 {
     __u64 matrix[12];
 };
 #endif
+
+#endif /* defined(NV_DRM_ATOMIC_MODESET_AVAILABLE) */
 
 #endif /* defined(NV_DRM_AVAILABLE) */
 

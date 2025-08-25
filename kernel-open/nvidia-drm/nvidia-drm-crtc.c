@@ -20,9 +20,9 @@
  * DEALINGS IN THE SOFTWARE.
  */
 
-#include "nvidia-drm-conftest.h" /* NV_DRM_AVAILABLE */
+#include "nvidia-drm-conftest.h" /* NV_DRM_ATOMIC_MODESET_AVAILABLE */
 
-#if defined(NV_DRM_AVAILABLE)
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
 
 #include "nvidia-drm-helper.h"
 #include "nvidia-drm-priv.h"
@@ -201,15 +201,6 @@ plane_req_config_disable(struct NvKmsKapiLayerRequestedConfig *req_config)
     req_config->flags.srcWHChanged = NV_TRUE;
     req_config->flags.dstXYChanged = NV_TRUE;
     req_config->flags.dstWHChanged = NV_TRUE;
-    req_config->flags.cscChanged = NV_TRUE;
-    req_config->flags.inputTfChanged = NV_TRUE;
-    req_config->flags.outputTfChanged = NV_TRUE;
-    req_config->flags.inputColorSpaceChanged = NV_TRUE;
-    req_config->flags.inputColorRangeChanged = NV_TRUE;
-    req_config->flags.hdrMetadataChanged = NV_TRUE;
-    req_config->flags.matrixOverridesChanged = NV_TRUE;
-    req_config->flags.ilutChanged = NV_TRUE;
-    req_config->flags.tmoChanged = NV_TRUE;
 }
 
 static inline void

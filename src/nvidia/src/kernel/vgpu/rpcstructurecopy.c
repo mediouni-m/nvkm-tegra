@@ -410,46 +410,6 @@ NV_STATUS deserialize_NV2080_CTRL_GR_GET_SM_ISSUE_RATE_MODIFIER_V2_PARAMS_v2B_06
     return NVOS_STATUS_SUCCESS;
 }
 
-NV_STATUS deserialize_NV2080_CTRL_GR_GET_SM_ISSUE_THROTTLE_CTRL_PARAMS_v2B_10(NV2080_CTRL_GR_GET_SM_ISSUE_THROTTLE_CTRL_PARAMS *grSmIssueThrottleCtrl, NvU8 *buffer, NvU32 bufferSize, NvU32 *offset)
-{
-    if (!offset)
-    {
-        return NVOS_STATUS_ERROR_INVALID_ARGUMENT;
-    }
-
-    // If pVSI and buffer are valid, then copy data and return the offset
-    if (grSmIssueThrottleCtrl && buffer)
-    {
-        NV2080_CTRL_GR_GET_SM_ISSUE_THROTTLE_CTRL_PARAMS_v2B_10 *gr_get_sm_issue_throttle_ctrl_v2B_10 = NULL;
-        NvU32 i = 0;
-
-        if ((bufferSize < *offset) ||
-            (bufferSize < (*offset + sizeof(NV2080_CTRL_GR_GET_SM_ISSUE_THROTTLE_CTRL_PARAMS_v2B_10))))
-        {
-            return NV_ERR_BUFFER_TOO_SMALL;
-        }
-
-        gr_get_sm_issue_throttle_ctrl_v2B_10 = (void*)(buffer + *offset);
-
-        grSmIssueThrottleCtrl->smIssueThrottleCtrlListSize = gr_get_sm_issue_throttle_ctrl_v2B_10->smIssueThrottleCtrlListSize;
-
-        if (gr_get_sm_issue_throttle_ctrl_v2B_10->smIssueThrottleCtrlListSize >= NV2080_CTRL_GR_SM_ISSUE_THROTTLE_CTRL_MAX_LIST_SIZE_v2B_10)
-        {
-            return NV_ERR_OUT_OF_RANGE;
-        }
-
-        for (i = 0; i < gr_get_sm_issue_throttle_ctrl_v2B_10->smIssueThrottleCtrlListSize; i++)
-        {
-            grSmIssueThrottleCtrl->smIssueThrottleCtrlList[i].index = gr_get_sm_issue_throttle_ctrl_v2B_10->smIssueThrottleCtrlList[i].index;
-            grSmIssueThrottleCtrl->smIssueThrottleCtrlList[i].data  = gr_get_sm_issue_throttle_ctrl_v2B_10->smIssueThrottleCtrlList[i].data;
-        }
-    }
-
-    *offset += sizeof(NV2080_CTRL_GR_GET_SM_ISSUE_THROTTLE_CTRL_PARAMS_v2B_10);
-
-    return NVOS_STATUS_SUCCESS;
-}
-
 NV_STATUS deserialize_NV2080_CTRL_INTERNAL_STATIC_GR_GET_INFO_PARAMS_v24_07(NV2080_CTRL_INTERNAL_STATIC_GR_GET_INFO_PARAMS *grInfoParams, NvU8 *buffer, NvU32 bufferSize, NvU32 *offset)
 {
     if (!offset)
@@ -873,50 +833,6 @@ NV_STATUS deserialize_NV2080_CTRL_INTERNAL_STATIC_GR_GET_SM_ISSUE_RATE_MODIFIER_
     }
 
     *offset += sizeof(NV2080_CTRL_INTERNAL_STATIC_GR_GET_SM_ISSUE_RATE_MODIFIER_V2_PARAMS_v2B_06);
-
-    return NVOS_STATUS_SUCCESS;
-}
-
-NV_STATUS deserialize_NV2080_CTRL_INTERNAL_STATIC_GR_GET_SM_ISSUE_THROTTLE_CTRL_PARAMS_v2B_10(NV2080_CTRL_INTERNAL_STATIC_GR_GET_SM_ISSUE_THROTTLE_CTRL_PARAMS *smIssueThrottleCtrl, NvU8 *buffer,
-                                                                                              NvU32 bufferSize, NvU32 *offset)
-{
-    if (!offset)
-    {
-        return NVOS_STATUS_ERROR_INVALID_ARGUMENT;
-    }
-
-    if (smIssueThrottleCtrl && buffer)
-    {
-        NV2080_CTRL_INTERNAL_STATIC_GR_GET_SM_ISSUE_THROTTLE_CTRL_PARAMS_v2B_10 *throttle_ctrl_v2B_10 = NULL;
-        NvU32 i = 0;
-        NvU32 j = 0;
-
-        if ((bufferSize < *offset) ||
-            (bufferSize < (*offset + sizeof(NV2080_CTRL_INTERNAL_STATIC_GR_GET_SM_ISSUE_THROTTLE_CTRL_PARAMS_v2B_10))))
-        {
-            return NV_ERR_BUFFER_TOO_SMALL;
-        }
-
-        throttle_ctrl_v2B_10 = (void*)(buffer + *offset);
-
-        for (i = 0; i < NV2080_CTRL_INTERNAL_GR_MAX_ENGINES_1B_04; i++)
-        {
-            smIssueThrottleCtrl->smIssueThrottleCtrl[i].smIssueThrottleCtrlListSize = throttle_ctrl_v2B_10->smIssueThrottleCtrl[i].smIssueThrottleCtrlListSize;
-
-            if (throttle_ctrl_v2B_10->smIssueThrottleCtrl[i].smIssueThrottleCtrlListSize >= NV2080_CTRL_GR_SM_ISSUE_THROTTLE_CTRL_MAX_LIST_SIZE_v2B_10)
-            {
-                return NV_ERR_OUT_OF_RANGE;
-            }
-
-            for (j = 0; j < throttle_ctrl_v2B_10->smIssueThrottleCtrl[i].smIssueThrottleCtrlListSize; j++)
-            {
-                smIssueThrottleCtrl->smIssueThrottleCtrl[i].smIssueThrottleCtrlList[j].index = throttle_ctrl_v2B_10->smIssueThrottleCtrl[i].smIssueThrottleCtrlList[j].index;
-                smIssueThrottleCtrl->smIssueThrottleCtrl[i].smIssueThrottleCtrlList[j].data  = throttle_ctrl_v2B_10->smIssueThrottleCtrl[i].smIssueThrottleCtrlList[j].data;
-            }
-        }
-    }
-
-    *offset += sizeof(NV2080_CTRL_INTERNAL_STATIC_GR_GET_SM_ISSUE_THROTTLE_CTRL_PARAMS_v2B_10);
 
     return NVOS_STATUS_SUCCESS;
 }
@@ -2569,60 +2485,6 @@ NV_STATUS deserialize_NV2080_CTRL_CMD_NVLINK_GET_NVLINK_CAPS_PARAMS_v15_02(NV208
     }
 
     *offset += sizeof(NV2080_CTRL_CMD_NVLINK_GET_NVLINK_CAPS_PARAMS_v15_02);
-
-    return NVOS_STATUS_SUCCESS;
-}
-
-NV_STATUS deserialize_NV2080_CTRL_CMD_NVLINK_GET_NVLINK_CAPS_PARAMS_v2B_11(NV2080_CTRL_CMD_NVLINK_GET_NVLINK_CAPS_PARAMS *nvlinkCaps, NvU8 *buffer, NvU32 bufferSize, NvU32 *offset)
-{
-    if (!offset)
-    {
-        return NVOS_STATUS_ERROR_INVALID_ARGUMENT;
-    }
-
-    // If nvlinkCaps and buffer are valid, then copy data and return the offset
-    if (nvlinkCaps && buffer)
-    {
-        NV2080_CTRL_CMD_NVLINK_GET_NVLINK_CAPS_PARAMS_v2B_11 *get_nvlink_caps_v2B_11 = NULL;
-        NV2080_CTRL_NVLINK_LINK_MASK_v2B_11                  *discoveredLinks_s;
-        NV2080_CTRL_NVLINK_LINK_MASK                         *discoveredLinks_d;
-        NV2080_CTRL_NVLINK_LINK_MASK_v2B_11                  *enabledLinks_s;
-        NV2080_CTRL_NVLINK_LINK_MASK                         *enabledLinks_d;
-        NvU32                                                i;
-
-        if ((bufferSize < *offset) ||
-            (bufferSize < (*offset + sizeof(NV2080_CTRL_CMD_NVLINK_GET_NVLINK_CAPS_PARAMS_v2B_11))))
-        {
-            return NV_ERR_BUFFER_TOO_SMALL;
-        }
-
-        get_nvlink_caps_v2B_11 = (void*)(buffer + *offset);
-
-        nvlinkCaps->capsTbl              = get_nvlink_caps_v2B_11->capsTbl;
-        nvlinkCaps->lowestNvlinkVersion  = get_nvlink_caps_v2B_11->lowestNvlinkVersion;
-        nvlinkCaps->highestNvlinkVersion = get_nvlink_caps_v2B_11->highestNvlinkVersion;
-        nvlinkCaps->lowestNciVersion     = get_nvlink_caps_v2B_11->lowestNciVersion;
-        nvlinkCaps->highestNciVersion    = get_nvlink_caps_v2B_11->highestNciVersion;
-        nvlinkCaps->discoveredLinkMask   = get_nvlink_caps_v2B_11->discoveredLinkMask;
-        nvlinkCaps->enabledLinkMask      = get_nvlink_caps_v2B_11->enabledLinkMask;
-
-        discoveredLinks_s = &get_nvlink_caps_v2B_11->discoveredLinks;
-        discoveredLinks_d = &nvlinkCaps->discoveredLinks;
-
-        discoveredLinks_d->lenMasks = discoveredLinks_s->lenMasks;
-        for (i = 0; i < NV2080_CTRL_NVLINK_MAX_MASK_SIZE_v2B_11; i++)
-            discoveredLinks_d->masks[i] = discoveredLinks_s->masks[i];
-
-        enabledLinks_s = &get_nvlink_caps_v2B_11->enabledLinks;
-        enabledLinks_d = &nvlinkCaps->enabledLinks;
-
-        enabledLinks_d->lenMasks = enabledLinks_s->lenMasks;
-        for (i = 0; i < NV2080_CTRL_NVLINK_MAX_MASK_SIZE_v2B_11; i++)
-            enabledLinks_d->masks[i] = enabledLinks_s->masks[i];
-
-    }
-
-    *offset += sizeof(NV2080_CTRL_CMD_NVLINK_GET_NVLINK_CAPS_PARAMS_v2B_11);
 
     return NVOS_STATUS_SUCCESS;
 }

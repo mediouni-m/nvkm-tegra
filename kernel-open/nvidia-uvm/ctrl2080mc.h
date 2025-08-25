@@ -46,4 +46,5 @@
 
 #define NV2080_CTRL_MC_ARCH_INFO_IMPLEMENTATION_GB10B              (0x0000000B)
 #define NV2080_CTRL_MC_ARCH_INFO_IMPLEMENTATION_GB20B              (0x0000000B)
+
 #endif /* _ctrl2080mc_h_ */

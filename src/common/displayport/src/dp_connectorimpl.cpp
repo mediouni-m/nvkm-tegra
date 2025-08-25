@@ -80,6 +80,11 @@ ConnectorImpl::ConnectorImpl(MainLink * main, AuxBus * auxBus, Timer * timer, Co
       bFromResumeToNAB(false),
       bAttachOnResume(false),
       bHdcpAuthOnlyOnDemand(false),
+#if DP_OPTION_AUTO_ENABLE_MST_STREAM_ENCR
+      bHdcpStrmEncrEnblOnlyOnDemand(false),
+#else
+      bHdcpStrmEncrEnblOnlyOnDemand(true),
+#endif
       constructorFailed(false),
       policyModesetOrderMitigation(false),
       policyForceLTAtNAB(false),
@@ -172,18 +177,18 @@ void ConnectorImpl::applyRegkeyOverrides(const DP_REGKEY_DATABASE& dpRegkeyDatab
         this->bKeepLinkAliveMST = dpRegkeyDatabase.bOptLinkKeptAliveMst;
         this->bKeepLinkAliveSST = dpRegkeyDatabase.bOptLinkKeptAliveSst;
     }
-    this->bReportDeviceLostBeforeNew        = dpRegkeyDatabase.bReportDeviceLostBeforeNew;
-    this->bDisableSSC                       = dpRegkeyDatabase.bSscDisabled;
-    this->bEnableFastLT                     = dpRegkeyDatabase.bFastLinkTrainingEnabled;
-    this->bDscMstCapBug3143315              = dpRegkeyDatabase.bDscMstCapBug3143315;
-    this->bPowerDownPhyBeforeD3             = dpRegkeyDatabase.bPowerDownPhyBeforeD3;
+    this->bReportDeviceLostBeforeNew       = dpRegkeyDatabase.bReportDeviceLostBeforeNew;
+    this->bDisableSSC                      = dpRegkeyDatabase.bSscDisabled;
+    this->bEnableFastLT                    = dpRegkeyDatabase.bFastLinkTrainingEnabled;
+    this->bDscMstCapBug3143315             = dpRegkeyDatabase.bDscMstCapBug3143315;
+    this->bPowerDownPhyBeforeD3            = dpRegkeyDatabase.bPowerDownPhyBeforeD3;
     if (dpRegkeyDatabase.applyMaxLinkRateOverrides)
     {
-        this->maxLinkRateFromRegkey         = hal->mapLinkBandiwdthToLinkrate(dpRegkeyDatabase.applyMaxLinkRateOverrides); // BW to linkrate
+        this->maxLinkRateFromRegkey        = hal->mapLinkBandiwdthToLinkrate(dpRegkeyDatabase.applyMaxLinkRateOverrides); // BW to linkrate
     }
-    this->bForceDisableTunnelBwAllocation   = dpRegkeyDatabase.bForceDisableTunnelBwAllocation;
-    this->bSkipZeroOuiCache                 = dpRegkeyDatabase.bSkipZeroOuiCache;
-    this->bForceHeadShutdownFromRegkey      = dpRegkeyDatabase.bForceHeadShutdown;
+    this->bForceDisableTunnelBwAllocation  = dpRegkeyDatabase.bForceDisableTunnelBwAllocation;
+    this->bSkipZeroOuiCache                = dpRegkeyDatabase.bSkipZeroOuiCache;
+    this->bForceHeadShutdownFromRegkey     = dpRegkeyDatabase.bForceHeadShutdown;
     this->bDisableEffBppSST8b10b            = dpRegkeyDatabase.bDisableEffBppSST8b10b;
 }
 
@@ -944,7 +949,6 @@ Group * ConnectorImpl::resume(bool firmwareLinkHandsOff,
         activeGroups.insertBack((GroupImpl *)firmwareGroup);
 
         result = firmwareGroup;
-        bSkipResetLinkStateDuringPlug = true;
     }
 
     hal->overrideMultiStreamCap(bAllowMST);
@@ -2785,13 +2789,13 @@ bool ConnectorImpl::isHeadShutDownNeeded(Group * target,               // Group 
         // In case of mode transition (DSC <-> non-DSC), if the link config is same as previous mode, we need to shut down the head
         // since VBID[6] needs to be updated accordingly
         //
-        if ((bForceHeadShutdownOnModeTransition &&
+        if ((bForceHeadShutdownOnModeTransition && 
             ((modesetInfo.bEnableDsc && targetImpl->lastModesetInfo.bEnableDsc) &&
              (modesetInfo.bitsPerComponent != targetImpl->lastModesetInfo.bitsPerComponent))) ||
-            ((lowestSelected.getTotalDataRate() == activeLinkConfig.getTotalDataRate()) &&
-             (modesetInfo.bEnableDsc != targetImpl->lastModesetInfo.bEnableDsc)))
+            ((lowestSelected.getTotalDataRate() == activeLinkConfig.getTotalDataRate()) && 
+             (modesetInfo.bEnableDsc != targetImpl->lastModesetInfo.bEnableDsc))) 
         {
-            return true;
+            return true; 
         }
 
         // For dual DP while changing link config, we need to shut
@@ -4395,7 +4399,7 @@ void ConnectorImpl::assessLink(LinkTrainingType trainType)
                                                       this->hal->getEnhancedFraming(),
                                                       linkUseMultistream(),
                                                       false, /* disablePostLTRequest */
-                                                      bFECEnabled, /* bEnableFEC */
+                                                      false, /* bEnableFEC */
                                                       false, /* bDisableLTTPR */
                                                       this->getDownspreadDisabled());
             }
@@ -5362,9 +5366,9 @@ bool ConnectorImpl::getValidLowestLinkConfig
         {
             //
             // If highest link rate is UHBR 128b132b and current selected config is 8b10b,
-            // FEC should not be enabled if DSC is not enabled since
-            // 1. This function will be called only for SST and that too when preferred
-            //  link config is not set.
+            // FEC should not be enabled if DSC is not enabled since 
+            // 1. This function will be called only for SST and that too when preferred 
+            //  link config is not set. 
             // 2. for SST and in 8b10b mode, FEC is enabled only when DSC is enabled
             //
             selectedConfig.enableFEC(false);
@@ -5659,9 +5663,8 @@ bool ConnectorImpl::validateLinkConfiguration(const LinkConfiguration & lConfig)
 bool ConnectorImpl::train(const LinkConfiguration & lConfig, bool force,
                           LinkTrainingType trainType)
 {
-    LinkTrainingType preferredTrainingType  = trainType;
-    bool             result                 = true;
-    NvBool           bSkipSettingStreamMode = false;
+    LinkTrainingType preferredTrainingType = trainType;
+    bool result = true;
 
     //  Validate link config against caps
     if (!force && !validateLinkConfiguration(lConfig))
@@ -5698,16 +5701,10 @@ bool ConnectorImpl::train(const LinkConfiguration & lConfig, bool force,
     }
 
     //
-    //    Don't set the stream if we're:
-    //    - forcing the config
-    //    - Skipping LT and the flag to skip stream mode setting is true
-    //    - shutting off the link
+    //    Don't set the stream if we're shutting off the link
+    //    or forcing the config
     //
-    bSkipSettingStreamMode = force ||
-                             (bSkipLt && this->bSkipResetMSTMBeforeLt) ||
-                             (lConfig.lanes == 0);
-
-    if (!bSkipSettingStreamMode)
+    if (!force && lConfig.lanes != 0)
     {
         if (isLinkActive())
         {
@@ -6805,12 +6802,6 @@ void ConnectorImpl::notifyLongPulseInternal(bool statusConnected)
         // Tear down old message manager
         DP_ASSERT( !hal->getSupportsMultistream() || (hal->isAtLeastVersion(1, 2) && " Device supports multistream but not DP 1.2 !?!? "));
 
-        if (!bSkipResetLinkStateDuringPlug)
-        {
-            linkState = DP_TRANSPORT_MODE_INIT;
-        }
-        bSkipResetLinkStateDuringPlug = false;
-
         // Check if we should be attempting a transition between MST<->SST
         if (main->hasMultistream())
         {
@@ -7026,8 +7017,6 @@ void ConnectorImpl::notifyLongPulseInternal(bool statusConnected)
                 {
                     bDelayAfterD3 = true;
                 }
-                // Do not reset MST_EN before LT for Sony SDM27Q10S in SST mode
-                this->bSkipResetMSTMBeforeLt = tmpEdid.WARFlags.bSkipResetMSTMBeforeLt;
 
                 // Panels use Legacy address range for interrupt reporting
                 if (tmpEdid.WARFlags.useLegacyAddress)
@@ -7134,6 +7123,7 @@ void ConnectorImpl::notifyLongPulseInternal(bool statusConnected)
         bKeepOptLinkAlive = false;
         bNoFallbackInPostLQA = false;
         bDscCapBasedOnParent = false;
+        linkState = DP_TRANSPORT_MODE_INIT;
         linkAwaitingTransition = false;
 
     }
@@ -7624,6 +7614,7 @@ void ConnectorImpl::cancelHdcpCallbacks()
 
     timer->cancelCallback(this, &tagHDCPReauthentication);      // Cancel any queue the auth callback.
     timer->cancelCallback(this, &tagDelayedHdcpCapRead);        // Cancel any HDCP cap callbacks.
+    timer->cancelCallback(this, &tagHDCPStreamEncrEnable);      // Cancel any queued the stream encr enable callback.
 
 
     for (ListElement * i = activeGroups.begin(); i != activeGroups.end(); i = i->next)
@@ -8054,13 +8045,8 @@ bool ConnectorImpl::handlePhyPatternRequest()
 
     pattern_info.lqsPattern = hal->getPhyTestPattern();
 
-    // Get lane count from highestAssessedLC as link might not be active before PHY CTS
-    unsigned requestedLanes = this->highestAssessedLC.lanes;
-
-    if (requestedLanes == 0) {
-        DP_PRINTF(DP_ERROR, "DP> Compliance: requestedLanes is 0. Default to 4 lanes");
-        requestedLanes = 4;
-    }
+    // Get lane count from most current link training
+    unsigned requestedLanes = this->activeLinkConfig.lanes;
 
     if (pattern_info.lqsPattern == LINK_QUAL_80BIT_CUST)
     {
@@ -8316,7 +8302,6 @@ void ConnectorImpl::configInit()
     bDisableDscMaxBppLimit = false;
     bForceHeadShutdownOnModeTransition = false;
     bDP2XPreferNonDSCForLowPClk = false;
-    bSkipResetMSTMBeforeLt = false;
 }
 
 bool ConnectorImpl::dpUpdateDscStream(Group *target, NvU32 dscBpp)

@@ -346,24 +346,3 @@ uvm_hal_blackwell_access_counter_query_clear_op_gb20x(uvm_parent_gpu_t *parent_g
 {
     return UVM_ACCESS_COUNTER_CLEAR_OP_TARGETED;
 }
-
-// Host-specific L2 cache invalidate for non-coherent sysmem
-void uvm_hal_blackwell_host_l2_invalidate_noncoh_sysmem(uvm_push_t *push)
-{
-    uvm_gpu_t *gpu = uvm_push_get_gpu(push);
-
-    // First sysmembar
-    uvm_hal_membar(gpu, push, UVM_MEMBAR_SYS);
-    // Flush dirty
-    NV_PUSH_4U(C96F, MEM_OP_A, 0,
-               MEM_OP_B, 0,
-               MEM_OP_C, 0,
-               MEM_OP_D, HWCONST(C96F, MEM_OP_D, OPERATION, L2_FLUSH_DIRTY));
-    // Invalidate
-    NV_PUSH_4U(C96F, MEM_OP_A, 0,
-               MEM_OP_B, 0,
-               MEM_OP_C, 0,
-               MEM_OP_D, HWCONST(C96F, MEM_OP_D, OPERATION, L2_SYSMEM_NCOH_INVALIDATE));
-    // Final sysmembar
-    uvm_hal_membar(gpu, push, UVM_MEMBAR_SYS);
-}

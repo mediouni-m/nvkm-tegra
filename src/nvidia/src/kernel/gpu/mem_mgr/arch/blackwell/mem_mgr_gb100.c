@@ -75,3 +75,36 @@ memmgrGetLocalizedOffset_GB100
 {
     return NV_LOCALIZATION_MODE_BIT_IN_ADDRESS_OFFSET;
 }
+
+/*!
+ *  @brief Validates the page size for FLA memory
+ *
+ *  @returns NvBool
+ */
+NvBool
+memmgrIsValidFlaPageSize_GB100
+(
+    OBJGPU *pGpu,
+    MemoryManager *pMemoryManager,
+    NvU64 pageSize,
+    NvBool bIsMulticast
+)
+{
+    NvBool bIsSupported;
+
+    switch(pageSize)
+    {
+        case RM_PAGE_SIZE_2M:
+            bIsSupported = !bIsMulticast;
+            break;
+        case RM_PAGE_SIZE_512M:
+        case RM_PAGE_SIZE_256G:
+            bIsSupported = NV_TRUE;
+            break;
+        default:
+            bIsSupported = NV_FALSE;
+            break;
+    }
+
+    return bIsSupported;
+}

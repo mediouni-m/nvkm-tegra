@@ -202,7 +202,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__Spdm =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_spdmDestruct(Spdm*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_Spdm(Spdm *pThis) {
     __nvoc_spdmDestruct(pThis);

@@ -96,6 +96,7 @@ public:
     NV_STATUS khfrpInterfaceReset(KernelHFRP *pHfrp);
 
     NVOC_PROPERTY NvBool PDB_PROP_KHFRP_IS_ENABLED;
+    NVOC_PROPERTY NvBool PDB_PROP_KHFRP_HDA_IS_ENABLED;
 
     NvU32       khfrpPrivBase[5];
     NvU32       khfrpIntrCtrlReg[5];

@@ -149,19 +149,17 @@ const struct NVOC_CLASS_DEF __nvoc_class_def_SystemMemory =
     /*pExportInfo=*/        &__nvoc_export_info__SystemMemory
 };
 
-// By default, all exported methods are enabled.
 #if !defined(NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG)
 #define NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(x)      (0)
 #endif
 
-// Exported method array
 static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_SystemMemory[] = 
 {
     {               /*  [0] */
 #if NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x101u)
         /*pFunc=*/      (void (*)(void)) NULL,
 #else
-        /*pFunc=*/      (void (*)(void)) &sysmemCtrlCmdGetSurfaceNumPhysPages_IMPL,
+        /*pFunc=*/      (void (*)(void)) sysmemCtrlCmdGetSurfaceNumPhysPages_IMPL,
 #endif // NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x101u)
         /*flags=*/      0x101u,
         /*accessRight=*/0x0u,
@@ -176,7 +174,7 @@ static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_SystemMe
 #if NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x101u)
         /*pFunc=*/      (void (*)(void)) NULL,
 #else
-        /*pFunc=*/      (void (*)(void)) &sysmemCtrlCmdGetSurfacePhysPages_IMPL,
+        /*pFunc=*/      (void (*)(void)) sysmemCtrlCmdGetSurfacePhysPages_IMPL,
 #endif // NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x101u)
         /*flags=*/      0x101u,
         /*accessRight=*/0x0u,
@@ -187,6 +185,7 @@ static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_SystemMe
         /*func=*/       "sysmemCtrlCmdGetSurfacePhysPages"
 #endif
     },
+
 };
 
 
@@ -489,6 +488,7 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__SystemMemory =
 
 void __nvoc_dtor_StandardMemory(StandardMemory*);
 void __nvoc_dtor_SystemMemory(SystemMemory *pThis) {
+    __nvoc_sysmemDestruct(pThis);
     __nvoc_dtor_StandardMemory(&pThis->__nvoc_base_StandardMemory);
     PORT_UNREFERENCED_VARIABLE(pThis);
 }
@@ -530,6 +530,16 @@ static void __nvoc_init_funcTable_SystemMemory_1(SystemMemory *pThis, GpuHalspec
     PORT_UNREFERENCED_VARIABLE(chipHal);
     PORT_UNREFERENCED_VARIABLE(chipHal_HalVarIdx);
 
+    // sysmemCtrlCmdGetSurfaceNumPhysPages -- exported (id=0x3e0102)
+#if !NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x101u)
+    pThis->__sysmemCtrlCmdGetSurfaceNumPhysPages__ = &sysmemCtrlCmdGetSurfaceNumPhysPages_IMPL;
+#endif
+
+    // sysmemCtrlCmdGetSurfacePhysPages -- exported (id=0x3e0103)
+#if !NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x101u)
+    pThis->__sysmemCtrlCmdGetSurfacePhysPages__ = &sysmemCtrlCmdGetSurfacePhysPages_IMPL;
+#endif
+
     // sysmemInitAllocRequest -- halified (2 hals)
     if (( ((chipHal_HalVarIdx >> 5) == 3UL) && ((1UL << (chipHal_HalVarIdx & 0x1f)) & 0x00005000UL) )) /* ChipHal: T234D | T264D */ 
     {
@@ -540,13 +550,13 @@ static void __nvoc_init_funcTable_SystemMemory_1(SystemMemory *pThis, GpuHalspec
     {
         pThis->__sysmemInitAllocRequest__ = &sysmemInitAllocRequest_HMM;
     }
-} // End __nvoc_init_funcTable_SystemMemory_1 with approximately 2 basic block(s).
+} // End __nvoc_init_funcTable_SystemMemory_1 with approximately 4 basic block(s).
 
 
-// Initialize vtable(s) for 27 virtual method(s).
+// Initialize vtable(s) for 29 virtual method(s).
 void __nvoc_init_funcTable_SystemMemory(SystemMemory *pThis, GpuHalspecOwner *pGpuhalspecowner) {
 
-    // Initialize vtable(s) with 1 per-object function pointer(s).
+    // Initialize vtable(s) with 3 per-object function pointer(s).
     __nvoc_init_funcTable_SystemMemory_1(pThis, pGpuhalspecowner);
 }
 

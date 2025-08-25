@@ -204,7 +204,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__NvDebugDump =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_nvdDestruct(NvDebugDump*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_NvDebugDump(NvDebugDump *pThis) {
     __nvoc_nvdDestruct(pThis);

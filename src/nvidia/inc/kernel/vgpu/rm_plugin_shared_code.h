@@ -593,7 +593,7 @@ return_t deserialize_NV90F1_CTRL_VASPACE_COPY_SERVER_RESERVED_PDES_PARAMS_v1E_04
 
 #ifdef BUILD_COMMON_RPCS
 
-#ifndef UMED_BUILD
+#if (defined(GSP_PLUGIN_BUILD) || defined(RESMAN_BUILD)) && !defined(UMED_BUILD)
 static
 return_t deserialize_GET_BRAND_CAPS_v25_12(NV0080_CTRL_GPU_GET_BRAND_CAPS_PARAMS *pParams,
                                            NvU8 *buffer,
@@ -613,7 +613,7 @@ return_t deserialize_GET_BRAND_CAPS_v25_12(NV0080_CTRL_GPU_GET_BRAND_CAPS_PARAMS
 
     return SUCCESS_T;
 }
-#endif // UMED_BUILD
+#endif // (defined(GSP_PLUGIN_BUILD) || defined(RESMAN_BUILD)) && !defined(UMED_BUILD)
 
 static
 return_t deserialize_NV2080_CTRL_MC_SERVICE_INTERRUPTS_PARAMS_v15_01(NV2080_CTRL_MC_SERVICE_INTERRUPTS_PARAMS *pParams,
@@ -1200,96 +1200,6 @@ return_t deserialize_NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS_v28_09(NV20
 
     return SUCCESS_T;
 }
-
-static
-return_t deserialize_NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS_v2B_11(NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS *pParams,
-                                                                            NvU8 *buffer,
-                                                                            NvU32 bufferSize,
-                                                                            NvU32 *offset)
-{
-    NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS_v2B_11 *src  = (void*)(buffer);
-    NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS        *dest = pParams;
-
-    if (src && dest) {
-#ifdef COPY_OUTPUT_PARAMETERS
-        NV2080_CTRL_NVLINK_LINK_MASK_v2B_11                  *enabledLinks_s;
-        NV2080_CTRL_NVLINK_LINK_MASK                         *enabledLinks_d;
-        NvU32 i;
-
-        dest->enabledLinkMask = src->enabledLinkMask;
-
-        enabledLinks_s = &src->enabledLinks;
-        enabledLinks_d = &pParams->enabledLinks;
-
-        enabledLinks_d->lenMasks = enabledLinks_s->lenMasks;
-        for (i = 0; i < NV2080_CTRL_NVLINK_MAX_MASK_SIZE_v2B_11; i++)
-            enabledLinks_d->masks[i] = enabledLinks_s->masks[i];
-
-        FOR_EACH_INDEX_IN_MASK(32, i, src->enabledLinkMask)
-        {
-            NV2080_CTRL_NVLINK_DEVICE_INFO        *deviceInfo_d = NULL;
-            NV2080_CTRL_NVLINK_DEVICE_INFO_v28_09 *deviceInfo_s = NULL;
-
-
-            if (i >= NV2080_CTRL_NVLINK_MAX_LINKS_v23_04)
-                break;
-
-            dest->linkInfo[i].capsTbl                   = src->linkInfo[i].capsTbl;
-            dest->linkInfo[i].phyType                   = src->linkInfo[i].phyType;
-            dest->linkInfo[i].subLinkWidth              = src->linkInfo[i].subLinkWidth;
-            dest->linkInfo[i].linkState                 = src->linkInfo[i].linkState;
-            dest->linkInfo[i].rxSublinkStatus           = src->linkInfo[i].rxSublinkStatus;
-            dest->linkInfo[i].txSublinkStatus           = src->linkInfo[i].txSublinkStatus;
-            dest->linkInfo[i].nvlinkVersion             = src->linkInfo[i].nvlinkVersion;
-            dest->linkInfo[i].nciVersion                = src->linkInfo[i].nciVersion;
-            dest->linkInfo[i].phyVersion                = src->linkInfo[i].phyVersion;
-            dest->linkInfo[i].nvlinkLinkClockKHz        = src->linkInfo[i].nvlinkLinkClockKHz;
-            dest->linkInfo[i].nvlinkLineRateMbps        = src->linkInfo[i].nvlinkLineRateMbps;
-            dest->linkInfo[i].connected                 = src->linkInfo[i].connected;
-            dest->linkInfo[i].remoteDeviceLinkNumber    = src->linkInfo[i].remoteDeviceLinkNumber;
-            dest->linkInfo[i].localDeviceLinkNumber     = src->linkInfo[i].localDeviceLinkNumber;
-
-            deviceInfo_d = &dest->linkInfo[i].remoteDeviceInfo;
-            deviceInfo_s = &src->linkInfo[i].remoteDeviceInfo;
-
-            deviceInfo_d->deviceIdFlags = deviceInfo_s->deviceIdFlags;
-            deviceInfo_d->domain        = deviceInfo_s->domain;
-            deviceInfo_d->bus           = deviceInfo_s->bus;
-            deviceInfo_d->device        = deviceInfo_s->device;
-            deviceInfo_d->function      = deviceInfo_s->function;
-            deviceInfo_d->pciDeviceId   = deviceInfo_s->pciDeviceId;
-            deviceInfo_d->deviceType    = deviceInfo_s->deviceType;
-            portMemCopy(deviceInfo_d->deviceUUID,
-                        sizeof(deviceInfo_d->deviceUUID),
-                        deviceInfo_s->deviceUUID,
-                        sizeof(deviceInfo_s->deviceUUID));
-            deviceInfo_d->fabricRecoveryStatusMask = deviceInfo_s->fabricRecoveryStatusMask;
-
-            deviceInfo_d = &dest->linkInfo[i].localDeviceInfo;
-            deviceInfo_s = &src->linkInfo[i].localDeviceInfo;
-
-            deviceInfo_d->deviceIdFlags = deviceInfo_s->deviceIdFlags;
-            deviceInfo_d->domain        = deviceInfo_s->domain;
-            deviceInfo_d->bus           = deviceInfo_s->bus;
-            deviceInfo_d->device        = deviceInfo_s->device;
-            deviceInfo_d->function      = deviceInfo_s->function;
-            deviceInfo_d->pciDeviceId   = deviceInfo_s->pciDeviceId;
-            deviceInfo_d->deviceType    = deviceInfo_s->deviceType;
-            portMemCopy(deviceInfo_d->deviceUUID,
-                        sizeof(deviceInfo_d->deviceUUID),
-                        deviceInfo_s->deviceUUID,
-                        sizeof(deviceInfo_s->deviceUUID));
-            deviceInfo_d->fabricRecoveryStatusMask = deviceInfo_s->fabricRecoveryStatusMask;
-        }
-        FOR_EACH_INDEX_IN_MASK_END;
-#endif
-    }
-    else
-        return FAILURE_T;
-
-    return SUCCESS_T;
-}
-
 
 static
 return_t deserialize_NV0000_CTRL_SYSTEM_GET_P2P_CAPS_PARAMS_v1F_0D(NV0000_CTRL_SYSTEM_GET_P2P_CAPS_PARAMS *pParams,
@@ -3226,33 +3136,6 @@ return_t deserialize_NVC637_CTRL_CMD_EXEC_PARTITIONS_EXPORT_v29_0C(NVC637_CTRL_E
     return SUCCESS_T;
 }
 
-static
-return_t deserialize_NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS_v2B_12(NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS *pParams,
-                                                              NvU8 *buffer,
-                                                              NvU32 bufferSize,
-                                                              NvU32 *offset)
-{
-    NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS_v2B_12 *src = (void*)(buffer);
-    NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS        *dest = pParams;
-
-    if (src && dest)
-    {
-#ifdef COPY_INPUT_PARAMETERS
-        dest->ctsId = src->ctsId;
-        dest->bCheckClientGI = src->bCheckClientGI;
-        dest->giComputeSize = src->giComputeSize;
-#endif
-
-#ifdef COPY_OUTPUT_PARAMETERS
-        dest->bCtsIdValid = src->bCtsIdValid;
-#endif
-    }
-    else
-        return FAILURE_T;
-
-    return SUCCESS_T;
-}
-
 return_t deserialize_NVC36F_CTRL_CMD_GPFIFO_GET_WORK_SUBMIT_TOKEN_v1F_0A(NVC36F_CTRL_CMD_GPFIFO_GET_WORK_SUBMIT_TOKEN_PARAMS *pParams,
                                                                          NvU8 *buffer,
                                                                          NvU32 bufferSize,
@@ -3515,37 +3398,6 @@ return_t deserialize_NV2080_CTRL_GPU_GET_INFO_V2_PARAMS_v2B_0C(NV2080_CTRL_GPU_G
 #endif
 
         for (i = 0; i < NV2080_CTRL_GPU_INFO_MAX_LIST_SIZE_v2B_0C; i++) {
-#ifdef COPY_INPUT_PARAMETERS
-             dest->gpuInfoList[i].index = src->gpuInfoList[i].index;
-#endif
-             dest->gpuInfoList[i].data  = src->gpuInfoList[i].data;
-        }
-    }
-    else
-        return FAILURE_T;
-    return SUCCESS_T;
-}
-
-return_t deserialize_NV2080_CTRL_GPU_GET_INFO_V2_PARAMS_v2B_13(NV2080_CTRL_GPU_GET_INFO_V2_PARAMS *pParams,
-                                                               NvU8 *buffer,
-                                                               NvU32 bufferSize,
-                                                               NvU32 *offset)
-{
-    NV2080_CTRL_GPU_GET_INFO_V2_PARAMS_v2B_13 *src  = (void*)(buffer);
-    NV2080_CTRL_GPU_GET_INFO_V2_PARAMS        *dest = pParams;
-
-    if (src && dest)
-    {
-        NvU32 i;
-        if (src->gpuInfoListSize > NV2080_CTRL_GPU_INFO_MAX_LIST_SIZE_v2B_13) {
-            return FAILURE_T;
-        }
-
-#ifdef COPY_INPUT_PARAMETERS
-        dest->gpuInfoListSize = src->gpuInfoListSize;
-#endif
-
-        for (i = 0; i < NV2080_CTRL_GPU_INFO_MAX_LIST_SIZE_v2B_13; i++) {
 #ifdef COPY_INPUT_PARAMETERS
              dest->gpuInfoList[i].index = src->gpuInfoList[i].index;
 #endif
@@ -4290,7 +4142,7 @@ return_t serialize_NV90F1_CTRL_VASPACE_COPY_SERVER_RESERVED_PDES_PARAMS_v1E_04(N
 
 #ifdef BUILD_COMMON_RPCS
 
-#ifndef UMED_BUILD
+#if (defined(GSP_PLUGIN_BUILD) || defined(RESMAN_BUILD)) && !defined(UMED_BUILD)
 static
 return_t serialize_GET_BRAND_CAPS_v25_12(NV0080_CTRL_GPU_GET_BRAND_CAPS_PARAMS *pParams,
                                          NvU8 *buffer,
@@ -4310,7 +4162,7 @@ return_t serialize_GET_BRAND_CAPS_v25_12(NV0080_CTRL_GPU_GET_BRAND_CAPS_PARAMS *
 
     return SUCCESS_T;
 }
-#endif // UMED_BUILD
+#endif // (defined(GSP_PLUGIN_BUILD) || defined(RESMAN_BUILD)) && !defined(UMED_BUILD)
 
 static
 return_t serialize_NV2080_CTRL_MC_SERVICE_INTERRUPTS_PARAMS_v15_01(NV2080_CTRL_MC_SERVICE_INTERRUPTS_PARAMS *pParams,
@@ -4828,93 +4680,6 @@ return_t serialize_NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS_v28_09(NV2080
         NvU32 i;
 
         dest->enabledLinkMask = src->enabledLinkMask;
-
-        FOR_EACH_INDEX_IN_MASK(32, i, src->enabledLinkMask)
-        {
-            NV2080_CTRL_NVLINK_DEVICE_INFO        *deviceInfo_s = NULL;
-            NV2080_CTRL_NVLINK_DEVICE_INFO_v28_09 *deviceInfo_d = NULL;
-
-            if (i >= NV2080_CTRL_NVLINK_MAX_LINKS_v23_04)
-                break;
-
-            dest->linkInfo[i].capsTbl                   = src->linkInfo[i].capsTbl;
-            dest->linkInfo[i].phyType                   = src->linkInfo[i].phyType;
-            dest->linkInfo[i].subLinkWidth              = src->linkInfo[i].subLinkWidth;
-            dest->linkInfo[i].linkState                 = src->linkInfo[i].linkState;
-            dest->linkInfo[i].rxSublinkStatus           = src->linkInfo[i].rxSublinkStatus;
-            dest->linkInfo[i].txSublinkStatus           = src->linkInfo[i].txSublinkStatus;
-            dest->linkInfo[i].nvlinkVersion             = src->linkInfo[i].nvlinkVersion;
-            dest->linkInfo[i].nciVersion                = src->linkInfo[i].nciVersion;
-            dest->linkInfo[i].phyVersion                = src->linkInfo[i].phyVersion;
-            dest->linkInfo[i].nvlinkLinkClockKHz        = src->linkInfo[i].nvlinkLinkClockKHz;
-            dest->linkInfo[i].nvlinkLineRateMbps        = src->linkInfo[i].nvlinkLineRateMbps;
-            dest->linkInfo[i].connected                 = src->linkInfo[i].connected;
-            dest->linkInfo[i].remoteDeviceLinkNumber    = src->linkInfo[i].remoteDeviceLinkNumber;
-            dest->linkInfo[i].localDeviceLinkNumber     = src->linkInfo[i].localDeviceLinkNumber;
-
-            deviceInfo_d = &dest->linkInfo[i].localDeviceInfo;
-            deviceInfo_s = &src->linkInfo[i].localDeviceInfo;
-
-            deviceInfo_d->deviceIdFlags = deviceInfo_s->deviceIdFlags;
-            deviceInfo_d->domain        = deviceInfo_s->domain;
-            deviceInfo_d->bus           = deviceInfo_s->bus;
-            deviceInfo_d->device        = deviceInfo_s->device;
-            deviceInfo_d->function      = deviceInfo_s->function;
-            deviceInfo_d->pciDeviceId   = deviceInfo_s->pciDeviceId;
-            deviceInfo_d->deviceType    = deviceInfo_s->deviceType;
-            portMemCopy(deviceInfo_d->deviceUUID,
-                        sizeof(deviceInfo_d->deviceUUID),
-                        deviceInfo_s->deviceUUID,
-                        sizeof(deviceInfo_s->deviceUUID));
-            deviceInfo_d->fabricRecoveryStatusMask = deviceInfo_s->fabricRecoveryStatusMask;
-
-            deviceInfo_d = &dest->linkInfo[i].remoteDeviceInfo;
-            deviceInfo_s = &src->linkInfo[i].remoteDeviceInfo;
-
-            deviceInfo_d->deviceIdFlags = deviceInfo_s->deviceIdFlags;
-            deviceInfo_d->domain        = deviceInfo_s->domain;
-            deviceInfo_d->bus           = deviceInfo_s->bus;
-            deviceInfo_d->device        = deviceInfo_s->device;
-            deviceInfo_d->function      = deviceInfo_s->function;
-            deviceInfo_d->pciDeviceId   = deviceInfo_s->pciDeviceId;
-            deviceInfo_d->deviceType    = deviceInfo_s->deviceType;
-            portMemCopy(deviceInfo_d->deviceUUID,
-                        sizeof(deviceInfo_d->deviceUUID),
-                        deviceInfo_s->deviceUUID,
-                        sizeof(deviceInfo_s->deviceUUID));
-            deviceInfo_d->fabricRecoveryStatusMask = deviceInfo_s->fabricRecoveryStatusMask;
-        }
-        FOR_EACH_INDEX_IN_MASK_END;
-#endif
-    }
-    else
-        return FAILURE_T;
-
-    return SUCCESS_T;
-}
-
-static
-return_t serialize_NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS_v2B_11(NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS *pParams,
-                                                                          NvU8 *buffer,
-                                                                          NvU32 bufferSize,
-                                                                          NvU32 *offset)
-{
-    NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS        *src  = pParams;
-    NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS_v2B_11 *dest = (void*)(buffer);
-    if (src && dest) {
-#ifdef COPY_OUTPUT_PARAMETERS
-        NV2080_CTRL_NVLINK_LINK_MASK_v2B_11                  *enabledLinks_d;
-        NV2080_CTRL_NVLINK_LINK_MASK                         *enabledLinks_s;
-        NvU32 i;
-
-        dest->enabledLinkMask = src->enabledLinkMask;
-
-        enabledLinks_d = &dest->enabledLinks;
-        enabledLinks_s = &src->enabledLinks;
-
-        enabledLinks_d->lenMasks = enabledLinks_s->lenMasks;
-        for (i = 0; i < NV2080_CTRL_NVLINK_MAX_MASK_SIZE_v2B_11; i++)
-            enabledLinks_d->masks[i] = enabledLinks_s->masks[i];
 
         FOR_EACH_INDEX_IN_MASK(32, i, src->enabledLinkMask)
         {
@@ -6744,31 +6509,6 @@ return_t serialize_NVC637_CTRL_CMD_EXEC_PARTITIONS_EXPORT_v29_0C(NVC637_CTRL_EXE
     return SUCCESS_T;
 }
 
-return_t serialize_NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS_v2B_12(NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS *pParams,
-                                                            NvU8 *buffer,
-                                                            NvU32 bufferSize,
-                                                            NvU32 *offset)
-{
-    NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS        *src = pParams;
-    NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS_v2B_12 *dest = (void*)(buffer);
-
-    if (src && dest)
-    {
-#ifdef COPY_INPUT_PARAMETERS
-        dest->ctsId = src->ctsId;
-        dest->bCheckClientGI = src->bCheckClientGI;
-        dest->giComputeSize = src->giComputeSize;
-#endif
-
-#ifdef COPY_OUTPUT_PARAMETERS
-        dest->bCtsIdValid = src->bCtsIdValid;
-#endif
-    }
-    else
-        return FAILURE_T;
-
-    return SUCCESS_T;
-}
 
 return_t serialize_NVC36F_CTRL_CMD_GPFIFO_GET_WORK_SUBMIT_TOKEN_v1F_0A(NVC36F_CTRL_CMD_GPFIFO_GET_WORK_SUBMIT_TOKEN_PARAMS *pParams,
                                                                        NvU8 *buffer,
@@ -7206,37 +6946,6 @@ return_t serialize_NV2080_CTRL_GPU_GET_INFO_V2_PARAMS_v2B_0C(NV2080_CTRL_GPU_GET
 #endif
 
         for (i = 0; i < NV2080_CTRL_GPU_INFO_MAX_LIST_SIZE_v2B_0C; i++) {
-#ifdef COPY_INPUT_PARAMETERS
-             dest->gpuInfoList[i].index = src->gpuInfoList[i].index;
-#endif
-             dest->gpuInfoList[i].data  = src->gpuInfoList[i].data;
-        }
-    }
-    else
-        return FAILURE_T;
-    return SUCCESS_T;
-}
-
-return_t serialize_NV2080_CTRL_GPU_GET_INFO_V2_PARAMS_v2B_13(NV2080_CTRL_GPU_GET_INFO_V2_PARAMS *pParams,
-                                                             NvU8 *buffer,
-                                                             NvU32 bufferSize,
-                                                             NvU32 *offset)
-{
-    NV2080_CTRL_GPU_GET_INFO_V2_PARAMS_v2B_13 *dest = (void*)(buffer);
-    NV2080_CTRL_GPU_GET_INFO_V2_PARAMS        *src  = pParams;
-
-    if (src && dest)
-    {
-        NvU32 i;
-        if (src->gpuInfoListSize > NV2080_CTRL_GPU_INFO_MAX_LIST_SIZE_v2B_13) {
-            return FAILURE_T;
-        }
-
-#ifdef COPY_INPUT_PARAMETERS
-        dest->gpuInfoListSize = src->gpuInfoListSize;
-#endif
-
-        for (i = 0; i < NV2080_CTRL_GPU_INFO_MAX_LIST_SIZE_v2B_13; i++) {
 #ifdef COPY_INPUT_PARAMETERS
              dest->gpuInfoList[i].index = src->gpuInfoList[i].index;
 #endif
@@ -8323,17 +8032,6 @@ static NV_STATUS static_data_copy(OBJRPCSTRUCTURECOPY *pObjRpcStructureCopy,
         return status;
     }
 
-    // Unused
-    NV_CHECK_AND_ALIGN_OFFSET(*offset, bAlignOffset)
-    status = serialize_deserialize(NV2080_CTRL_GR_GET_SM_ISSUE_THROTTLE_CTRL_PARAMS)(pObjRpcStructureCopy,
-                                                                                     &pVSI->grSmIssueThrottleCtrl,
-                                                                                     buffer,
-                                                                                     bufferSize,
-                                                                                     offset);
-    if (status != NVOS_STATUS_SUCCESS) {
-        return status;
-    }
-
 end:
     return status;
 }
@@ -8461,16 +8159,6 @@ static NV_STATUS consolidated_gr_static_info_copy(OBJRPCSTRUCTURECOPY *pObjRpcSt
                                                                                              buffer,
                                                                                              bufferSize,
                                                                                              offset);
-    if (status != NVOS_STATUS_SUCCESS) {
-        goto end;
-    }
-
-    NV_CHECK_AND_ALIGN_OFFSET(*offset, bAlignOffset)
-    status = serialize_deserialize(NV2080_CTRL_INTERNAL_STATIC_GR_GET_SM_ISSUE_THROTTLE_CTRL_PARAMS)(pObjRpcStructureCopy,
-                                                                                                     &pVSI->smIssueThrottleCtrl,
-                                                                                                     buffer,
-                                                                                                     bufferSize,
-                                                                                                     offset);
     if (status != NVOS_STATUS_SUCCESS) {
         goto end;
     }

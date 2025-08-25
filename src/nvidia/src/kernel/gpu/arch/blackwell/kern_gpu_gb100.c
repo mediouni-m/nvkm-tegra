@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright (c) 2021-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: MIT
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -985,6 +985,43 @@ gpuGetIdInfo_GB100(OBJGPU *pGpu)
             NV_PRINTF(LEVEL_INFO, "pci_dev_id = 0x%x\n", pGpu->idInfo.PCIDeviceID);
         }
     }
+}
+
+//
+// Workaround for Bug 5041782.
+//
+// This function is not created through HAL infrastructure. It needs to be
+// called when OBJGPU is not created. HAL infrastructure can't be used for
+// this case, so it has been added manually. It will be invoked directly by
+// gpumgrWaitForBarFirewall() after checking the GPU devId.
+//
+// See kfspWaitForSecureBoot_GH100
+#define GPU_FSP_BOOT_COMPLETION_TIMEOUT_US 4000000
+NvBool gpuWaitForBarFirewall_GB100(NvU32 domain, NvU8 bus, NvU8 device, NvU8 function)
+{
+    NvU32 data;
+    NvU32 timeUs = 0;
+    void *hPci = osPciInitHandle(domain, bus, device, function, NULL, NULL);
+
+    while (timeUs < GPU_FSP_BOOT_COMPLETION_TIMEOUT_US)
+    {
+        data = osPciReadDword(hPci,
+            NV_PF0_DESIGNATED_VENDOR_SPECIFIC_0_HEADER_2_AND_GENERAL);
+
+        // Firewall is lowered if 0
+        if (DRF_VAL(_PF0_DESIGNATED,
+                    _VENDOR_SPECIFIC_0_HEADER_2_AND_GENERAL,
+                    _BAR_FIREWALL_STATUS,
+                    data) == 0)
+        {
+            return NV_TRUE;
+        }
+
+        osDelayUs(1000);
+        timeUs += 1000;
+    }
+
+    return NV_FALSE;
 }
 
 /*!

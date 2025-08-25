@@ -941,6 +941,7 @@ NvU32
 kbusConvertBusMapFlagsToDmaFlags(KernelBus *pKernelBus, MEMORY_DESCRIPTOR *pMemDesc, NvU32 busMapFlags)
 {
     NvU32 dmaFlags = DRF_DEF(OS46, _FLAGS, _DMA_UNICAST_REUSE_ALLOC, _FALSE);
+    NvBool bPageSizeLocked = NV_FALSE;
 
     if (busMapFlags & BUS_MAP_FB_FLAGS_MAP_OFFSET_FIXED)
     {
@@ -972,6 +973,32 @@ kbusConvertBusMapFlagsToDmaFlags(KernelBus *pKernelBus, MEMORY_DESCRIPTOR *pMemD
     else if (busMapFlags & BUS_MAP_FB_FLAGS_WRITE_ONLY)
     {
         dmaFlags = FLD_SET_DRF(OS46, _FLAGS, _ACCESS, _WRITE_ONLY, dmaFlags);
+    }
+
+    // Resolve explicit map page size request. Required for fixed offset mapping at specific page size.
+    if (busMapFlags & BUS_MAP_FB_FLAGS_PAGE_SIZE_4K)
+    {
+        NV_ASSERT(!bPageSizeLocked);
+        dmaFlags = FLD_SET_DRF(OS46, _FLAGS, _PAGE_SIZE, _4KB, dmaFlags);
+        bPageSizeLocked = NV_TRUE;
+    }
+    if (!bPageSizeLocked && (busMapFlags & BUS_MAP_FB_FLAGS_PAGE_SIZE_64K))
+    {
+        NV_ASSERT(!bPageSizeLocked);
+        dmaFlags = FLD_SET_DRF(OS46, _FLAGS, _PAGE_SIZE, _BIG, dmaFlags);
+        bPageSizeLocked = NV_TRUE;
+    }
+    if (!bPageSizeLocked && (busMapFlags & BUS_MAP_FB_FLAGS_PAGE_SIZE_2M))
+    {
+        NV_ASSERT(!bPageSizeLocked);
+        dmaFlags = FLD_SET_DRF(OS46, _FLAGS, _PAGE_SIZE, _HUGE, dmaFlags);
+        bPageSizeLocked = NV_TRUE;
+    }
+    if (!bPageSizeLocked && (busMapFlags & BUS_MAP_FB_FLAGS_PAGE_SIZE_512M))
+    {
+        NV_ASSERT(!bPageSizeLocked);
+        dmaFlags = FLD_SET_DRF(OS46, _FLAGS, _PAGE_SIZE, _512M, dmaFlags);
+        bPageSizeLocked = NV_TRUE;
     }
 
     return dmaFlags;

@@ -84,6 +84,18 @@ timeoutInitializeGpuDefault
         pTD->bScaled = NV_TRUE;
     }
 
+    if (!pTD->bDefaultResetFSMStateTransitionOverridden)
+    {
+        //
+        // Add a default delay. This is a worst case estimate.
+        // A delay of based on HW's suggestion.
+        // See bug 5020859 comment 40 and bug 200636529 comment 20
+        // for the delay calculation.
+        // This delay can be overwritten by regkey RmResetFsmStateTimeoutUs.
+        //
+        pTD->defaultResetFSMStateTransitionUs = gpuGetDefaultResetFSMStateTransitionUs_HAL(pGpu);
+    }
+
     //
     // Note we need to call threadStateResetTimeout() now that the timeout
     // mechanism and values are known to allow threadStateCheckTimeout()
@@ -110,6 +122,8 @@ timeoutRegistryOverride
                              &data32) == NV_OK) ?
         data32 :
         0);
+
+    pGpu->bug5203024OverrideTimeouts = bug5203024OverrideTimeouts;
 
     NvBool bOverrideDefaultTimeout = (DRF_VAL(_REG_STR,
                                               _RM_BUG5203024_OVERRIDE_TIMEOUT,
@@ -146,6 +160,19 @@ timeoutRegistryOverride
         pTD->bDefaultOverridden = NV_TRUE;
         NV_PRINTF(LEVEL_ERROR, "Overriding default timeout to 0x%08x\n",
                   pTD->defaultus);
+    }
+
+    if (IS_SIMULATION(pGpu) && 
+        (osReadRegistryDword(pGpu,
+                            NV_REG_STR_RM_RESET_FSM_STATE_TRANSITION_TIMEOUT_US,
+                            &data32) == NV_OK) &&
+        (data32 > gpuGetDefaultResetFSMStateTransitionUs_HAL(pGpu)))
+    {
+        // The default delay value can only be overwritten by a greater value 
+        pTD->defaultResetFSMStateTransitionUs = data32;
+        pTD->bDefaultResetFSMStateTransitionOverridden = NV_TRUE;
+        NV_PRINTF(LEVEL_ERROR, "Overriding default timeout for reset FSM state transition to 0x%08x\n",
+                  pTD->defaultResetFSMStateTransitionUs);
     }
 
     // Override timeout flag values

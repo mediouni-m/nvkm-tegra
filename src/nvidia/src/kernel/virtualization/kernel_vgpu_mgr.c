@@ -405,7 +405,6 @@ kvgpumgrGetCreatableVgpuTypes(OBJGPU *pGpu, KernelVgpuMgr *pKernelVgpuMgr, NvU32
             REQUEST_VGPU_INFO_NODE *pRequestVgpu = NULL;
             NvBool bHeterogeneousModeEnabled;
             NvU32 *pSupportedTypeId;
-            NV_STATUS rmStatus = NV_OK;
 
             if (!(NVBIT64(id) & swizzIdInUseMask))
                  continue;
@@ -416,13 +415,10 @@ kvgpumgrGetCreatableVgpuTypes(OBJGPU *pGpu, KernelVgpuMgr *pKernelVgpuMgr, NvU32
 
             NV_ASSERT_OK_OR_RETURN(
                 kmigmgrGetGPUInstanceInfo(pGpu, pKernelMIGManager, id, &pKernelMIGGpuInstance));
-            rmStatus = kvgpuMgrGetHeterogeneousMode(pGpu,
-                                                    id,
-                                                    &bHeterogeneousModeEnabled);
-            // Skip out-of-range GI and return success with creatable vGPU count as 0
-            if (rmStatus == NV_ERR_OUT_OF_RANGE)
-                continue;
-
+            NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+                kvgpuMgrGetHeterogeneousMode(pGpu,
+                                             id,
+                                             &bHeterogeneousModeEnabled));
             if (bHeterogeneousModeEnabled)
             {
                 pSupportedTypeId = kvgpuMgrGetVgpuCreatableTypeIdFromSwizzId(pGpu, pgpuInfo, id);
@@ -4064,12 +4060,6 @@ _kvgpumgrUpdateHomogeneousCreatablePlacementIds(OBJGPU *pGpu, NvU16 placementId,
                             continue;
                     }
                 }
-                else
-                {
-                    if (pVgpuTypeInfo->gpuInstanceSize)
-                        continue;
-                }
-
                 /*
                  * Accumulate the freed placement ID for vGPU instance at its respective
                  * place where creatablePlacementIds slot is invalid.

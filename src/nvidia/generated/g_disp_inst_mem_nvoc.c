@@ -80,7 +80,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__DisplayInstanceMemory =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_instmemDestruct(DisplayInstanceMemory*);
 void __nvoc_dtor_Object(Object*);
 void __nvoc_dtor_DisplayInstanceMemory(DisplayInstanceMemory *pThis) {
     __nvoc_instmemDestruct(pThis);

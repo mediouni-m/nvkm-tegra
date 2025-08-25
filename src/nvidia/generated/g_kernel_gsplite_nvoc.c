@@ -204,7 +204,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__KernelGsplite =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_kgspliteDestruct(KernelGsplite*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_KernelGsplite(KernelGsplite *pThis) {
     __nvoc_kgspliteDestruct(pThis);

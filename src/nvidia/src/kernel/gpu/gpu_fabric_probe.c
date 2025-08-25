@@ -627,7 +627,7 @@ gpuFabricProbeReceiveKernelCallback
     portAtomicSetU32(&pGpuFabricProbeInfoKernel->probeRespRcvd, 1);
 
     status = _gpuFabricProbeFullSanityCheck(pGpuFabricProbeInfoKernel);
-    NV_CHECK_OR_RETURN(LEVEL_INFO, status == NV_OK, status);
+    NV_CHECK_OR_RETURN(LEVEL_ERROR, status == NV_OK, status);
 
     _gpuFabricProbeSetupGpaRange(pGpu, pGpuFabricProbeInfoKernel);
     _gpuFabricProbeSetupFlaRange(pGpu, pGpuFabricProbeInfoKernel);
@@ -810,7 +810,7 @@ _gpuFabricProbeRbmWakeLinks
     FOR_EACH_INDEX_IN_MASK(32, i, enabledLinkMask)
     {
         powerStatusParams.linkId = i;
-        NV_CHECK_OK(status, LEVEL_INFO,
+        NV_CHECK_OK(status, LEVEL_ERROR,
             pRmApi->Control(pRmApi,
                             pGpu->hInternalClient,
                             pGpu->hInternalSubdevice,

@@ -103,9 +103,15 @@ RmSaveDisplayState
     preUnixConsoleParams.bSave     = NV_TRUE;
     preUnixConsoleParams.bUseVbios = use_vbios;
 
-    NV_CHECK_OK_OR_GOTO(status, LEVEL_ERROR, pRmApi->Control(pRmApi, nv->rmapi.hClient, nv->rmapi.hSubDevice,
-                        NV2080_CTRL_CMD_INTERNAL_DISPLAY_PRE_UNIX_CONSOLE,
-                        &preUnixConsoleParams, sizeof(preUnixConsoleParams)), done);
+    status = pRmApi->Control(pRmApi, nv->rmapi.hClient, nv->rmapi.hSubDevice,
+                             NV2080_CTRL_CMD_INTERNAL_DISPLAY_PRE_UNIX_CONSOLE,
+                             &preUnixConsoleParams, sizeof(preUnixConsoleParams));
+    if (status != NV_OK)
+    {
+        NV_PRINTF(status == NV_ERR_NOT_SUPPORTED ? LEVEL_INFO : LEVEL_ERROR,
+                  "PRE_UNIX_CONSOLE failed: status 0x%x\n", status);
+        goto done;
+    }
 
     if (preUnixConsoleParams.bReturnEarly)
     {
@@ -133,10 +139,15 @@ RmSaveDisplayState
     postUnixConsoleParams.bSave     = NV_TRUE;
     postUnixConsoleParams.bUseVbios = use_vbios;
 
-    NV_CHECK_OK(status, LEVEL_ERROR,
-                pRmApi->Control(pRmApi, nv->rmapi.hClient,nv->rmapi.hSubDevice,
-                                NV2080_CTRL_CMD_INTERNAL_DISPLAY_POST_UNIX_CONSOLE,
-                                &postUnixConsoleParams, sizeof(postUnixConsoleParams)));
+    status = pRmApi->Control(pRmApi, nv->rmapi.hClient,nv->rmapi.hSubDevice,
+                             NV2080_CTRL_CMD_INTERNAL_DISPLAY_POST_UNIX_CONSOLE,
+                             &postUnixConsoleParams, sizeof(postUnixConsoleParams));
+    if (status != NV_OK)
+    {
+        NV_PRINTF(status == NV_ERR_NOT_SUPPORTED ? LEVEL_INFO : LEVEL_ERROR,
+                  "POST_UNIX_CONSOLE failed: status 0x%x\n", status);
+        goto done;
+    }
 
 done:
     os_enable_console_access();

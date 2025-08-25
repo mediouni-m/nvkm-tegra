@@ -339,7 +339,7 @@ _knvlinkAreLinksDisconnected
 {
     NV_STATUS status = NV_OK;
     NvU64     links  = 0;
-    NV2080_NVLINK_BIT_VECTOR localLinkMask;
+    NVLINK_BIT_VECTOR localLinkMask;
     NvU32     linkId;
 
     NV_ASSERT_OR_RETURN(bLinkDisconnected != NULL, NV_ERR_INVALID_ARGUMENT);

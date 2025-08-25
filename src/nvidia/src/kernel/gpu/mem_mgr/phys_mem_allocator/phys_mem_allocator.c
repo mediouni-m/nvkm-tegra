@@ -1400,7 +1400,6 @@ pmaFreePages
     // TODO Support free of multiple regions in one call??
     NvU64 i, j, frameNum, framesPerPage, addrBase;
     NvU32 regId;
-    NvU32 scrubFlags = 0;
     NvBool bScrubValid = NV_TRUE;
     NvBool bNeedScrub = pPma->bScrubOnFree && !(flag & PMA_FREE_SKIP_SCRUB);
 
@@ -1501,8 +1500,6 @@ pmaFreePages
         }
     }
 
-    scrubFlags |= SCRUBBER_SUBMIT_FLAGS_LOCALIZED_SCRUB;
-
     for (i = 0; i < pageCount; i++)
     {
         PMA_PAGESTATUS state;
@@ -1572,9 +1569,35 @@ localized_done:
     {
         PSCRUB_NODE pPmaScrubList = NULL;
         NvU64 count;
+        NvU32 flags = 0;
+
+        // Localized memory scrub
+
+        //
+        // the localization state was alreay cleared above though?
+        // need to move localized reclaim to below scrub
+        //
+        PMA_PAGESTATUS state;
+
+        //
+        // Optimization: the first one is expected to be the same as the rest of them.
+        // If no localized pages, then don't spend time checking through the
+        // rest of them
+        //
+        if (pageCount > 0)
+        {
+            regId = findRegionID(pPma, pPages[0]);
+            addrBase = pPma->pRegDescriptors[regId]->base;
+            frameNum = PMA_ADDR2FRAME(pPages[0], addrBase);
+            state = pPma->pMapInfo->pmaMapRead(pPma->pRegions[regId], frameNum, NV_TRUE);
+            if ((state & ATTRIB_LOCALIZED) != 0)
+            {
+                flags |= SCRUBBER_SUBMIT_FLAGS_LOCALIZED_SCRUB;
+            }
+        }
 
         if (scrubSubmitPages(pPma->pScrubObj, size, pPages, pageCount,
-                             &pPmaScrubList, &count, scrubFlags) == NV_OK)
+                             &pPmaScrubList, &count, flags) == NV_OK)
         {
             if (count > 0)
             {

@@ -1173,6 +1173,9 @@ kgrctxAllocMainCtxBuffer_IMPL
 
     NV_ASSERT_OK_OR_RETURN(memdescSetCtxBufPool(pGrCtxBufferMemDesc, pCtxBufPool));
 
+    // Overwrite the ptekind of the main grctx buffer if the required regkey is specified
+    kgraphicsSetContextBufferPteKind(pGpu, pKernelGraphics, &pGrCtxBufferMemDesc, GR_CTX_BUFFER_MAIN, NV_FALSE, memmgrGetPteKindGenericMemoryCompressible_HAL(pGpu, pMemoryManager));
+
     NV_STATUS status;
     memdescTagAllocList(status, NV_FB_ALLOC_RM_INTERNAL_OWNER_CONTEXT_BUFFER, pGrCtxBufferMemDesc, pAttr->pAllocList);
     NV_ASSERT_OK_OR_RETURN(status);
@@ -2857,12 +2860,9 @@ kgrctxFreeCtxPreemptionBuffers_IMPL
     memdescDestroy(pKernelGraphicsContextUnicast->rtvCbCtxswBuffer.pMemDesc);
     pKernelGraphicsContextUnicast->rtvCbCtxswBuffer.pMemDesc = NULL;
 
-    if (pKernelGraphicsContextUnicast->setupCtxswBuffer.pMemDesc != NULL)
-    {
-        memdescFree(pKernelGraphicsContextUnicast->setupCtxswBuffer.pMemDesc);
-        memdescDestroy(pKernelGraphicsContextUnicast->setupCtxswBuffer.pMemDesc);
-        pKernelGraphicsContextUnicast->setupCtxswBuffer.pMemDesc = NULL;
-    }
+    memdescFree(pKernelGraphicsContextUnicast->setupCtxswBuffer.pMemDesc);
+    memdescDestroy(pKernelGraphicsContextUnicast->setupCtxswBuffer.pMemDesc);
+    pKernelGraphicsContextUnicast->setupCtxswBuffer.pMemDesc = NULL;
 }
 
 /*!

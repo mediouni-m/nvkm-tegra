@@ -117,6 +117,7 @@ SRCS_CXX += ../common/displayport/src/dp_messagecodings.cpp
 SRCS_CXX += ../common/displayport/src/dp_messageheader.cpp
 SRCS_CXX += ../common/displayport/src/dp_messages.cpp
 SRCS_CXX += ../common/displayport/src/dp_mst_edid.cpp
+SRCS_CXX += ../common/displayport/src/dp_qse.cpp
 SRCS_CXX += ../common/displayport/src/dp_splitter.cpp
 SRCS_CXX += ../common/displayport/src/dp_sst_edid.cpp
 SRCS_CXX += ../common/displayport/src/dp_timer.cpp

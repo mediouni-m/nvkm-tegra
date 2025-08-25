@@ -242,7 +242,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__KernelDisplay =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_kdispDestruct(KernelDisplay*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_IntrService(IntrService*);
 void __nvoc_dtor_KernelDisplay(KernelDisplay *pThis) {

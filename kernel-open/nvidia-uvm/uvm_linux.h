@@ -40,10 +40,6 @@
 #include "nv-linux.h"
 
 #include <linux/log2.h>
-#if defined(NV_PRIO_TREE_PRESENT)
-#include <linux/prio_tree.h>
-#endif
-
 #include <linux/jhash.h>
 #include <linux/rwsem.h>
 #include <linux/rbtree.h>
@@ -103,6 +99,11 @@
 
     #define UVM_CAN_USE_MMU_NOTIFIERS() 1
 
+// See bug 1707453 for further details about setting the minimum kernel version.
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 4, 0)
+#  error This driver does not support kernels older than 4.4!
+#endif
+
 //
 // printk.h already defined pr_fmt, so we have to redefine it so the pr_*
 // routines pick up our version
@@ -126,6 +127,28 @@
 
 #define NV_UVM_GFP_FLAGS (GFP_KERNEL | __GFP_NOMEMALLOC)
 
+#if defined(NVCPU_X86)
+/* Some old IA32 kernels don't have 64/64 division routines,
+ * they only support 64/32 division with do_div(). */
+static inline uint64_t NV_DIV64(uint64_t dividend, uint64_t divisor, uint64_t *remainder)
+{
+    /* do_div() only accepts a 32-bit divisor */
+    *remainder = do_div(dividend, (uint32_t)divisor);
+
+    /* do_div() modifies the dividend in-place */
+    return dividend;
+}
+#else
+/* All other 32/64-bit kernels we support (including non-x86 kernels) support
+ * 64/64 division. */
+static inline uint64_t NV_DIV64(uint64_t dividend, uint64_t divisor, uint64_t *remainder)
+{
+    *remainder = dividend % divisor;
+
+    return dividend / divisor;
+}
+#endif
+
 /* Return a nanosecond-precise value */
 static inline NvU64 NV_GETTIME(void)
 {
@@ -134,6 +157,47 @@ static inline NvU64 NV_GETTIME(void)
     ktime_get_raw_ts64(&tm);
     return (NvU64) timespec64_to_ns(&tm);
 }
+
+#if !defined(NV_FIND_NEXT_BIT_WRAP_PRESENT)
+    static inline unsigned long find_next_bit_wrap(const unsigned long *addr, unsigned long size, unsigned long offset)
+    {
+        unsigned long bit = find_next_bit(addr, size, offset);
+
+        if (bit < size)
+            return bit;
+
+        bit = find_first_bit(addr, offset);
+        return bit < offset ? bit : size;
+    }
+#endif
+
+// for_each_set_bit_wrap and __for_each_wrap were introduced in v6.1-rc1
+// by commit 4fe49b3b97c2640147c46519c2a6fdb06df34f5f
+#if !defined(for_each_set_bit_wrap)
+static inline unsigned long __for_each_wrap(const unsigned long *bitmap,
+                                            unsigned long size,
+                                            unsigned long start,
+                                            unsigned long n)
+{
+    unsigned long bit;
+
+    if (n > start) {
+        bit = find_next_bit(bitmap, size, n);
+        if (bit < size)
+            return bit;
+
+        n = 0;
+    }
+
+    bit = find_next_bit(bitmap, start, n);
+    return bit < start ? bit : size;
+}
+
+#define for_each_set_bit_wrap(bit, addr, size, start)                   \
+    for ((bit) = find_next_bit_wrap((addr), (size), (start));           \
+         (bit) < (size);                                                \
+         (bit) = __for_each_wrap((addr), (size), (start), (bit) + 1))
+#endif
 
 // atomic_long_read_acquire and atomic_long_set_release were added in commit
 // b5d47ef9ea5c5fe31d7eabeb79f697629bd9e2cb ("locking/atomics: Switch to
@@ -206,24 +270,29 @@ typedef struct
   #include <asm/pgtable_types.h>
 #endif
 
-// PAGE_KERNEL_NOENC is only defined on x86. Define it for all architectures so
-// we don't have to wrap uses in #ifdefs.
+// Added in 57bd1905b228f (acpi, x86/mm: Remove encryption mask from ACPI page
+// protection type), v4.13
 #if !defined(PAGE_KERNEL_NOENC)
   #define PAGE_KERNEL_NOENC PAGE_KERNEL
 #endif
 
 // uvm_pgprot_decrypted is a GPL-aware version of pgprot_decrypted that returns
-// the given input when UVM cannot use GPL symbols. Otherwise, the function is
-// equivalent to pgprot_decrypted. UVM only depends on pgprot_decrypted when the
-// driver is allowed to use GPL symbols: both AMD's SEV and Intel's TDX are only
-// supported in conjunction with OpenRM.
+// the given input when UVM cannot use GPL symbols, or pgprot_decrypted is not
+// defined. Otherwise, the function is equivalent to pgprot_decrypted. UVM only
+// depends on pgprot_decrypted when the driver is allowed to use GPL symbols:
+// both AMD's SEV and Intel's TDX are only supported in conjunction with OpenRM.
 //
 // It is safe to invoke uvm_pgprot_decrypted in KVM + AMD SEV-SNP guests, even
 // if the call is not required, because pgprot_decrypted(PAGE_KERNEL_NOENC) ==
 // PAGE_KERNEL_NOENC.
+//
+// pgprot_decrypted was added by commit 21729f81ce8a ("x86/mm: Provide general
+// kernel support for memory encryption") in v4.14 (2017-07-18)
 static inline pgprot_t uvm_pgprot_decrypted(pgprot_t prot)
 {
-    return pgprot_decrypted(prot);
+#if defined(pgprot_decrypted)
+        return pgprot_decrypted(prot);
+#endif
 
    return prot;
 }

@@ -294,33 +294,16 @@ memoryMapperWorker
 {
     MemoryMapperWorkerParams *pWorkerParams = pArg;
     MemoryMapper *pMemoryMapper = pWorkerParams->pMemoryMapper;
-    if (pWorkerParams ==NULL || pWorkerParams->pLock == NULL)
-    {
-        // Lock already destroyed, nothing to do
-        NV_PRINTF(LEVEL_ERROR, "worker is wrongly called after all work was finished \n");
-        return;
-    }
 
-    portSyncRwLockAcquireRead(pWorkerParams->pLock);
-    if (pWorkerParams->pMemoryMapper != NULL && pWorkerParams->numRefs > 1) 
+    if (pMemoryMapper != NULL)
     {
         memmapperProcessWork(pMemoryMapper);
     }
-    if(pWorkerParams->pMemoryMapper != NULL && pWorkerParams->numRefs ==1)
-    {
-        NV_PRINTF(LEVEL_ERROR, "Worker is called , with reference count = 0x%x and pMemoryMapper not null \n",pWorkerParams->numRefs);
-        portSyncRwLockReleaseRead(pWorkerParams->pLock);
-        return;
-    }
-    portSyncRwLockReleaseRead(pWorkerParams->pLock);
 
-    if(pWorkerParams->numRefs !=0 && --pWorkerParams->numRefs == 0 && pWorkerParams->pMemoryMapper == NULL)
+    if (--pWorkerParams->numRefs == 0)
     {
-        NV_PRINTF(LEVEL_ERROR, "worker is freeing param\n");
-        portSyncRwLockDestroy(pWorkerParams->pLock);
         portMemFree(pWorkerParams);
     }
-    
 }
 
 void
@@ -430,7 +413,6 @@ memmapperConstruct_IMPL
     pMemoryMapper->pWorkerParams = portMemAllocNonPaged(sizeof(*pMemoryMapper->pWorkerParams));
     pMemoryMapper->pWorkerParams->pMemoryMapper = pMemoryMapper;
     pMemoryMapper->pWorkerParams->numRefs = 1;
-    pMemoryMapper->pWorkerParams->pLock = portSyncRwLockCreate(portMemAllocatorGetGlobalNonPaged());
     NV_CHECK_TRUE_OR_GOTO(status, LEVEL_ERROR, pMemoryMapper->pWorkerParams != NULL, NV_ERR_NO_MEMORY, failed);
 
     pMemoryMapper->semaphoreCallback.func = memmapperSemaphoreEventCallback;
@@ -475,24 +457,11 @@ memmapperDestruct_IMPL
     pRmApi->Free(pRmApi, pMemoryMapper->hInternalClient, pMemoryMapper->hInternalSemaphoreSurface);
     portMemFree(pMemoryMapper->pOperationQueue);
 
-    if (pMemoryMapper->pWorkerParams == NULL || 
-        pMemoryMapper->pWorkerParams->pLock == NULL)
-    {
-        // Worker params or lock already freed, nothing to do
-        NV_PRINTF(LEVEL_ERROR, "Destructor is called after worker freed the params \n");
-        return;
-    }
-
-    portSyncRwLockAcquireWrite(pMemoryMapper->pWorkerParams->pLock);
     pMemoryMapper->pWorkerParams->pMemoryMapper = NULL;
-    portSyncRwLockReleaseWrite(pMemoryMapper->pWorkerParams->pLock);
-    
-    NV_PRINTF(LEVEL_INFO, "Destructor is called , reference count = 0x%x\n",pMemoryMapper->pWorkerParams->numRefs);
-    if (pMemoryMapper->pWorkerParams->numRefs !=0 && --pMemoryMapper->pWorkerParams->numRefs == 0)
+
+    if (--pMemoryMapper->pWorkerParams->numRefs == 0)
     {
-        portSyncRwLockDestroy(pMemoryMapper->pWorkerParams->pLock);
         portMemFree(pMemoryMapper->pWorkerParams);
-        pMemoryMapper->pWorkerParams = NULL;
     }
 }
 

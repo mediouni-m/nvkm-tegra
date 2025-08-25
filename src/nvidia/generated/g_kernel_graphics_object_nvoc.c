@@ -526,7 +526,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__KernelGraphicsObject =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_kgrobjDestruct(KernelGraphicsObject*);
 void __nvoc_dtor_ChannelDescendant(ChannelDescendant*);
 void __nvoc_dtor_KernelGraphicsObject(KernelGraphicsObject *pThis) {
     __nvoc_kgrobjDestruct(pThis);

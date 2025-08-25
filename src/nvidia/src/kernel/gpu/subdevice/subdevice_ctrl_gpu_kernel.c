@@ -526,19 +526,6 @@ getGpuInfos(Subdevice *pSubdevice, NV2080_CTRL_GPU_GET_INFO_V2_PARAMS *pParams, 
                 data = GPU_GET_MEMORY_MANAGER(pGpu)->bLocalizedMemorySupported;
                 break;
             }
-            case NV2080_CTRL_GPU_INFO_INDEX_COMPR_BIT_BACKING_COPY_TYPE:
-            {
-                MemoryManager *pMemoryManager = GPU_GET_MEMORY_MANAGER(pGpu);
-                if (!pMemoryManager->bUseVirtualCopyOnSuspend)
-                {
-                    data = NV2080_CTRL_GPU_INFO_INDEX_COMP_BIT_BACKING_COPY_TYPE_PHYSICAL;
-                }
-                else
-                {
-                    data = NV2080_CTRL_GPU_INFO_INDEX_COMP_BIT_BACKING_COPY_TYPE_VIRTUAL;
-                }
-                break;
-            }
             default:
             {
                 // Only forward to physical if we're in the HW-access-enabled control
@@ -3754,7 +3741,8 @@ subdeviceCtrlCmdGpuRpcGspTest_IMPL
         CALL_CONTEXT *pCallContext  = resservGetTlsCallContext();
         RmCtrlParams *pRmCtrlParams = pCallContext->pControlParams;
         pParams->startTimestamp = osGetTimestamp();
-        if (pParams->test == NV2080_CTRL_GPU_RPC_GSP_TEST_SERIALIZED_INTEGRITY)
+        if ((pParams->test == NV2080_CTRL_GPU_RPC_GSP_TEST_SERIALIZED_INTEGRITY) ||
+            (pParams->test == NV2080_CTRL_GPU_RPC_GSP_TEST_SERIALIZED_NOP))
         {
             NV_RM_RPC_CONTROL(pGpu,
                         pRmCtrlParams->hClient,
@@ -3783,15 +3771,20 @@ subdeviceCtrlCmdGpuRpcGspTest_IMPL
         return status;
     }
 
-    for (NvU32 i = 0; i < pParams->dataSize; i++)
+    if (pParams->test == NV2080_CTRL_GPU_RPC_GSP_TEST_SERIALIZED_INTEGRITY)
     {
-        if (data[i] != i * 2) {
-            status = NV_ERR_INVALID_DATA;
-            NV_PRINTF(LEVEL_ERROR, "RPC TEST: mismatch in input data, expected %u, received %u\n", i * 2, data[i]);
+        for (NvU32 i = 0; i < pParams->dataSize; i++)
+        {
+            if (data[i] != i * 2) {
+                status = NV_ERR_INVALID_DATA;
+                NV_PRINTF(LEVEL_ERROR, "RPC TEST: mismatch in input data, expected %u, received %u\n", i * 2, data[i]);
+            }
+            data[i] = i * 3;
         }
-        data[i] = i * 3;
+        return status;
     }
-    return status;
+
+    return NV_OK;
 }
 
 /*
@@ -4221,3 +4214,4 @@ subdeviceCtrlCmdThermalSystemExecuteV2_IMPL(Subdevice *pSubdevice,
     return status;
 
 }
+

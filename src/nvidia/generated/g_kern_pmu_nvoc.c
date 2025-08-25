@@ -204,7 +204,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__KernelPmu =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_kpmuDestruct(KernelPmu*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_KernelPmu(KernelPmu *pThis) {
     __nvoc_kpmuDestruct(pThis);

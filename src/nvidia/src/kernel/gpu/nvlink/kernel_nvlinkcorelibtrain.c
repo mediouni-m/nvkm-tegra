@@ -1478,8 +1478,8 @@ knvlinkFloorSweep_IMPL
     if(!(nvPopCount32(tmpEnabledLinkMask) <= *pNumActiveLinksPerIoctrl * nvPopCount32(pKernelNvlink->ioctrlMask)))
     {
         NV_PRINTF(LEVEL_INFO,
-              "Floorsweeping didn't work! enabledMaskCount: 0x%x and numActiveLinksTotal: 0x%x. Current link info cached in SW: discoveredLinks: 0x%llx; enabledLinks:0x%llx; disconnectedLinks:0x%x; initDisabledLinksMask:0x%x\n",
-              nvPopCount32(tmpEnabledLinkMask), *pNumActiveLinksPerIoctrl * nvPopCount32(pKernelNvlink->ioctrlMask), KNVLINK_GET_MASK(pKernelNvlink, discoveredLinks, 64), KNVLINK_GET_MASK(pKernelNvlink, enabledLinks, 64), KNVLINK_GET_MASK(pKernelNvlink, disconnectedLinkMask, 32), pKernelNvlink->initDisabledLinksMask);
+              "Floorsweeping didn't work! enabledMaskCount: 0x%x and numActiveLinksTotal: 0x%x. Current link info cached in SW: discoveredLinks:" NV_BITVECTOR_INLINE_FMTX "enabledLinks:0x%llx; disconnectedLinks:0x%x; initDisabledLinksMask:0x%x\n",
+                nvPopCount32(tmpEnabledLinkMask), *pNumActiveLinksPerIoctrl * nvPopCount32(pKernelNvlink->ioctrlMask), NV_BITVECTOR_INLINE_PRINTF_ARG(&pKernelNvlink->discoveredLinks), pKernelNvlink->enabledLinks, KNVLINK_GET_MASK(pKernelNvlink, disconnectedLinkMask, 32), pKernelNvlink->initDisabledLinksMask);
 
         return NV_ERR_NOT_READY;
     }
@@ -2355,7 +2355,7 @@ _knvlinkUpdateSwitchLinkMasks
             continue;
         }
 
-        if (KNVLINK_GET_MASK(pKernelNvlink1, discoveredLinks, 64) == 0)
+        if (bitVectorTestAllCleared(&pKernelNvlink->discoveredLinks))
         {
             continue;
         }
@@ -2434,7 +2434,7 @@ _knvlinkUpdateSwitchLinkMasksGpuDegraded
             continue;
         }
 
-        if (KNVLINK_GET_MASK(pKernelNvlink1, discoveredLinks, 32) == 0)
+        if (bitVectorTestAllCleared(&pKernelNvlink->discoveredLinks))
         {
             continue;
         }

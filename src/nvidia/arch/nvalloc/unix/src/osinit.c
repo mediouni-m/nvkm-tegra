@@ -1495,6 +1495,7 @@ NvBool RmInitPrivateState(
     nv_set_dma_address_size(pNv, dmaAddrWidth);
 
     pNv->is_tegra_pci_igpu = !NV_IS_SOC_DISPLAY_DEVICE(pNv) && gpuarchIsZeroFb(pGpuArch);
+    //  Only certain Tegra PCI iGPUs support Rail-Gating
     pNv->supports_tegra_igpu_rg = pNv->is_tegra_pci_igpu && gpuarchSupportsIgpuRg(pGpuArch);
 
     kvgpumgrAttachGpu(pNv->gpu_id);
@@ -2157,11 +2158,14 @@ NvBool RmInitAdapter(
         goto shutdown;
     }
 
-    status.rmStatus = RmInitGpuInfoWithRmApi(pGpu);
-    if (status.rmStatus != NV_OK)
+    if (!NV_IS_SOC_DISPLAY_DEVICE(nv))
     {
-        RM_SET_ERROR(status, RM_INIT_GPUINFO_WITH_RMAPI_FAILED);
-        goto shutdown;
+        status.rmStatus = RmInitGpuInfoWithRmApi(pGpu);
+        if (status.rmStatus != NV_OK)
+        {
+            RM_SET_ERROR(status, RM_INIT_GPUINFO_WITH_RMAPI_FAILED);
+            goto shutdown;
+        }
     }
 
     // i2c only on master device??

@@ -26,6 +26,7 @@
  */
 
 #include "rmconfig.h"
+#include "gpu/falcon/kernel_falcon.h"
 #include "gpu/gsp/kernel_gsp.h"
 #include "gpu/fsp/kern_fsp.h"
 
@@ -144,7 +145,6 @@ kgspGetGspRmBootUcodeStorage_GB100
     {
     }
 
-
     kgspGetGspRmBootUcodeStorage_GA102(pGpu, pKernelGsp, ppBinStorageImage, ppBinStorageDesc);
 }
 
@@ -159,41 +159,71 @@ kgspServiceFatalHwError_GB100
     NvU32      intrStatus
 )
 {
-    NvU32 errorCode = GPU_REG_RD32(pGpu, NV_PGSP_RISCV_FAULT_CONTAINMENT_SRCSTAT);
+    KernelFalcon *pKernelFlcn     = staticCast(pKernelGsp, KernelFalcon);
+    NvU32         errorStatus     = 0;
+    NvU32         errorCodeBitIdx = 0;
 
     if (!FLD_TEST_DRF(_PGSP_FALCON, _IRQSTAT, _FATAL_ERROR, _TRUE, intrStatus))
     {
         return;
     }
 
-    NV_PRINTF(LEVEL_ERROR, "NV_PGSP_FALCON_IRQSTAT_FATAL_ERROR PENDING error_code 0x%x\n", errorCode);
-    MODS_ARCH_ERROR_PRINTF("NV_PGSP_FALCON_IRQSTAT_FATAL_ERROR=0x%x\n", errorCode);
-
+    // Must be set before logging any Xids to skip the GSP RPC
     pKernelGsp->bFatalError = NV_TRUE;
 
-    // Poison error
-    if (FLD_TEST_DRF(_PGSP, _RISCV_FAULT_CONTAINMENT_SRCSTAT, _GLOBAL_MEM, _FAULTED, errorCode))
+    if (kflcnGetFatalHwErrorStatus_HAL(pGpu, pKernelFlcn, &errorStatus) != NV_OK)
     {
-        NV_ERROR_CONT_LOCATION loc = { 0 };
+        NV_PRINTF(LEVEL_ERROR, "NV_PGSP_FALCON_IRQSTAT_FATAL_ERROR unknown error pending\n");
+        MODS_ARCH_ERROR_PRINTF("NV_PGSP_FALCON_IRQSTAT_FATAL_ERROR unknown error pending\n");
 
-        loc.locType = NV_ERROR_CONT_LOCATION_TYPE_NONE;
+        nvErrorLog_va((void *)pGpu, ROBUST_CHANNEL_CONTAINED_ERROR, "GSP-RISCV instance 0 unknown fatal error");
 
-        //
-        // Assert since this interrupt can't be cleared without a
-        // GPU reset and we shouldn't see this if poison is disabled
-        //
-        if (!gpuIsGlobalPoisonFuseEnabled(pGpu))
+        goto done;
+    }
+
+    FOR_EACH_INDEX_IN_MASK(32, errorCodeBitIdx, errorStatus)
+    {
+        NvU32       errorCode  = NVBIT(errorCodeBitIdx);
+        const char *pErrorName = kflcnFatalHwErrorCodeToString_HAL(pGpu, pKernelFlcn, errorCode, NV_FALSE);
+
+#if NV_PRINTF_STRINGS_ALLOWED
         {
-            NV_ASSERT_FAILED("GSP poison pending when poison is disabled");
+            const char *pErrorNameNvPrintf = kflcnFatalHwErrorCodeToString_HAL(pGpu, pKernelFlcn, errorCode, NV_TRUE);
+
+            NV_PRINTF(LEVEL_ERROR, "NV_PGSP_FALCON_IRQSTAT_FATAL_ERROR %s pending (mask: 0x%x)\n",
+                      pErrorNameNvPrintf, errorStatus);
+            MODS_ARCH_ERROR_PRINTF("NV_PGSP_FALCON_IRQSTAT_FATAL_ERROR=0x%x\n", errorStatus);
         }
+#endif // NV_PRINTF_STRINGS_ALLOWED
 
-        NV_ASSERT_OK(gpuUpdateErrorContainmentState_HAL(pGpu, NV_ERROR_CONT_ERR_ID_E24_GSP_POISON, loc, NULL));
-    }
-    else
-    {
-        nvErrorLog_va((void *)pGpu, ROBUST_CHANNEL_CONTAINED_ERROR, "GSP-RISCV instance 0 fatal error");
-        NV_ASSERT_OK(gpuMarkDeviceForReset(pGpu));
-    }
+        // Poison error
+        if (FLD_TEST_DRF(_PGSP, _RISCV_FAULT_CONTAINMENT_SRCSTAT, _GLOBAL_MEM, _FAULTED, errorCode))
+        {
+            NV_ERROR_CONT_LOCATION loc = { 0 };
 
+            loc.locType = NV_ERROR_CONT_LOCATION_TYPE_NONE;
+
+            //
+            // Assert since this interrupt can't be cleared without a
+            // GPU reset and we shouldn't see this if poison is disabled
+            //
+            if (!gpuIsGlobalPoisonFuseEnabled(pGpu))
+            {
+                NV_ASSERT_FAILED("GSP poison pending when poison is disabled");
+            }
+
+            NV_ASSERT_OK(gpuUpdateErrorContainmentState_HAL(pGpu, NV_ERROR_CONT_ERR_ID_E24_GSP_POISON, loc, NULL));
+        }
+        else
+        {
+            nvErrorLog_va((void *)pGpu, ROBUST_CHANNEL_CONTAINED_ERROR,
+                          "GSP-RISCV instance 0 %s fatal error (mask: 0x%x)",
+                          pErrorName, errorStatus);
+        }
+    }
+    FOR_EACH_INDEX_IN_MASK_END;
+
+done:
+    NV_ASSERT_OK(gpuMarkDeviceForReset(pGpu));
     kgspRcAndNotifyAllChannels(pGpu, pKernelGsp, ROBUST_CHANNEL_CONTAINED_ERROR, NV_TRUE);
 }

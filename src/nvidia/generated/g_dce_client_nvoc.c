@@ -204,7 +204,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__OBJDCECLIENTRM =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_dceclientDestruct(OBJDCECLIENTRM*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_OBJDCECLIENTRM(OBJDCECLIENTRM *pThis) {
     __nvoc_dceclientDestruct(pThis);

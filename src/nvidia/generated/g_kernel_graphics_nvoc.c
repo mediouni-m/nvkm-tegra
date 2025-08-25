@@ -240,7 +240,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__KernelGraphics =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_kgraphicsDestruct(KernelGraphics*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_IntrService(IntrService*);
 void __nvoc_dtor_KernelGraphics(KernelGraphics *pThis) {
@@ -277,7 +276,18 @@ void __nvoc_init_dataField_KernelGraphics(KernelGraphics *pThis, GpuHalspecOwner
 
     pThis->bOverrideContextBuffersToGpuCached = NV_FALSE;
 
-    pThis->bPeFiroBufferEnabled = NV_FALSE;
+    // Hal field -- bPeFiroBufferEnabled
+    if (( ((chipHal_HalVarIdx >> 5) == 2UL) && ((1UL << (chipHal_HalVarIdx & 0x1f)) & 0x00000fe0UL) )) /* ChipHal: GB202 | GB203 | GB205 | GB206 | GB207 | GB20B | GB20C */ 
+    {
+        pThis->bPeFiroBufferEnabled = NV_TRUE;
+    }
+    // default
+    else
+    {
+        pThis->bPeFiroBufferEnabled = NV_FALSE;
+    }
+
+    pThis->bOverrideContextBuffersPteKind = 0;
 
     // Hal field -- bDeferContextInit
     if (( ((rmVariantHal_HalVarIdx >> 5) == 0UL) && ((1UL << (rmVariantHal_HalVarIdx & 0x1f)) & 0x00000003UL) )) /* RmVariantHal: VF | PF_KERNEL_ONLY */ 

@@ -2146,8 +2146,7 @@ bool uvm_va_space_pageable_mem_access_supported(uvm_va_space_t *va_space)
     return uvm_hmm_is_enabled(va_space);
 }
 
-NV_STATUS uvm_test_get_pageable_mem_access_type(UVM_TEST_GET_PAGEABLE_MEM_ACCESS_TYPE_PARAMS *params,
-                                                 struct file *filp)
+NV_STATUS uvm_test_get_pageable_mem_access_type(UVM_TEST_GET_PAGEABLE_MEM_ACCESS_TYPE_PARAMS *params, struct file *filp)
 {
     uvm_va_space_t *va_space = uvm_va_space_get(filp);
 
@@ -2155,7 +2154,7 @@ NV_STATUS uvm_test_get_pageable_mem_access_type(UVM_TEST_GET_PAGEABLE_MEM_ACCESS
 
     if (uvm_va_space_pageable_mem_access_enabled(va_space)) {
         if (g_uvm_global.ats.enabled)
-            params->type = UVM_TEST_PAGEABLE_MEM_ACCESS_TYPE_ATS_DRIVER;
+            params->type = UVM_TEST_PAGEABLE_MEM_ACCESS_TYPE_ATS;
         else
             params->type = UVM_TEST_PAGEABLE_MEM_ACCESS_TYPE_HMM;
     }
@@ -2528,11 +2527,13 @@ static void service_block_context_cpu_free(uvm_service_block_context_t *service_
     uvm_spin_unlock(&g_cpu_service_block_context_list_lock);
 }
 
-static vm_fault_t uvm_va_space_cpu_fault(uvm_va_space_t *va_space, struct vm_fault *vmf, bool is_hmm)
+static vm_fault_t uvm_va_space_cpu_fault(uvm_va_space_t *va_space,
+                                         struct vm_area_struct *vma,
+                                         struct vm_fault *vmf,
+                                         bool is_hmm)
 {
     uvm_va_block_t *va_block;
     NvU64 fault_addr = vmf->address;
-    struct vm_area_struct *vma = vmf->vma;
     bool is_write = vmf->flags & FAULT_FLAG_WRITE;
     NV_STATUS status = uvm_global_get_status();
     bool tools_enabled;
@@ -2738,13 +2739,18 @@ convert_error:
     }
 }
 
-vm_fault_t uvm_va_space_cpu_fault_managed(uvm_va_space_t *va_space, struct vm_fault *vmf)
+vm_fault_t uvm_va_space_cpu_fault_managed(uvm_va_space_t *va_space,
+                                          struct vm_area_struct *vma,
+                                          struct vm_fault *vmf)
 {
-    UVM_ASSERT(va_space == uvm_va_space_get(vmf->vma->vm_file));
-    return uvm_va_space_cpu_fault(va_space, vmf, false);
+    UVM_ASSERT(va_space == uvm_va_space_get(vma->vm_file));
+
+    return uvm_va_space_cpu_fault(va_space, vma, vmf, false);
 }
 
-vm_fault_t uvm_va_space_cpu_fault_hmm(uvm_va_space_t *va_space, struct vm_fault *vmf)
+vm_fault_t uvm_va_space_cpu_fault_hmm(uvm_va_space_t *va_space,
+                                      struct vm_area_struct *vma,
+                                      struct vm_fault *vmf)
 {
-    return uvm_va_space_cpu_fault(va_space, vmf, true);
+    return uvm_va_space_cpu_fault(va_space, vma, vmf, true);
 }

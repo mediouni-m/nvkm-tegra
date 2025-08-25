@@ -137,6 +137,7 @@ namespace DisplayPort
         bool    bPConConnected;                 // HDMI2.1-Protocol Converter (Support SRC control mode) connected.
         bool    bSkipAssessLinkForPCon;         // Skip assessLink() for PCON. DD will call assessFRLLink later.
         bool    bHdcpAuthOnlyOnDemand;          // True if only initiate Hdcp authentication on demand and MST won't auto-trigger authenticate at device attach.
+        bool    bHdcpStrmEncrEnblOnlyOnDemand;  // True if only initiate Hdcp Stream Encryption Enable on demand and MST won't auto-trigger.
         bool    bReassessMaxLink;               // Retry assessLink() if the first assessed link config is lower than the panel max config.
 
         bool    constructorFailed;
@@ -186,6 +187,7 @@ namespace DisplayPort
         List activeGroups;
         LinkedList<GroupImpl> intransitionGroups;
         LinkedList<GroupImpl> addStreamMSTIntransitionGroups;
+        LinkedList<GroupImpl> hdcpEnableTransitionGroups;
         List inactiveGroups;
 
         LinkedList<Device> dscEnabledDevices;
@@ -259,8 +261,6 @@ namespace DisplayPort
         // Flag to check if the system is UEFI.
         bool        bIsUefiSystem;
 
-        bool        bSkipResetLinkStateDuringPlug;
-
         // Flag to check if LT should be skipped.
         bool        bSkipLt;
 
@@ -327,9 +327,6 @@ namespace DisplayPort
         // when DSC mode or bpc is changed but LT is still same
         //
         bool        bForceHeadShutdownOnModeTransition;
-
-        // Set to true when we want to skip reset MST_EN before LT
-        bool        bSkipResetMSTMBeforeLt;
 
         bool        bReportDeviceLostBeforeNew;
         bool        bDisableSSC;
@@ -539,6 +536,7 @@ namespace DisplayPort
         char tagDelayedHdcpCapRead;
         char tagDelayedHDCPCPIrqHandling;
         char tagDpBwAllocationChanged;
+        char tagHDCPStreamEncrEnable;
 
         //
         //  Enable disable TMDS mode

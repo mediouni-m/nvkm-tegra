@@ -2,6 +2,9 @@
 # corresponding #define will be generated in conftest/headers.h.
 NV_HEADER_PRESENCE_TESTS = \
   asm/system.h \
+  drm/drm_hdcp.h \
+  drm/display/drm_hdcp.h \
+  drm/display/drm_hdcp_helper.h \
   drm/drmP.h \
   drm/drm_aperture.h \
   drm/drm_atomic_state_helper.h \
@@ -15,7 +18,6 @@ NV_HEADER_PRESENCE_TESTS = \
   generated/autoconf.h \
   generated/compile.h \
   generated/utsrelease.h \
-  linux/pfn_t.h \
   linux/aperture.h \
   linux/dma-direct.h \
   linux/platform/tegra/mc_utils.h \
@@ -37,6 +39,7 @@ NV_HEADER_PRESENCE_TESTS = \
   linux/iosys-map.h \
   linux/vfio_pci_core.h \
   linux/cc_platform.h \
+  linux/slub_def.h \
   asm/mshyperv.h \
   crypto/sig.h
 

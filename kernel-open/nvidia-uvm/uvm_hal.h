@@ -248,12 +248,6 @@ typedef void (*uvm_hal_host_tlb_flush_prefetch_t)(uvm_push_t *push);
 void uvm_hal_maxwell_host_tlb_flush_prefetch_unsupported(uvm_push_t *push);
 void uvm_hal_blackwell_host_tlb_flush_prefetch(uvm_push_t *push);
 
-// L2 cache invalidate for non-coherent sysmem for systems with write back cache.
-// These are iGPUs as of now.
-typedef void (*uvm_hal_host_l2_invalidate_noncoh_sysmem_t)(uvm_push_t *push);
-void uvm_hal_blackwell_host_l2_invalidate_noncoh_sysmem(uvm_push_t *push);
-void uvm_hal_host_l2_invalidate_noncoh_sysmem_unsupported(uvm_push_t *push);
-
 // By default all semaphore release operations include a membar sys before the
 // operation. This can be affected by using UVM_PUSH_FLAG_NEXT_* flags with
 // uvm_push_set_flag().
@@ -347,6 +341,7 @@ void uvm_hal_hopper_ce_offset_in_out(uvm_push_t *push, NvU64 offset_in, NvU64 of
 typedef NvU32 (*uvm_hal_ce_phys_mode_t)(uvm_push_t *push, uvm_gpu_address_t dst, uvm_gpu_address_t src);
 NvU32 uvm_hal_maxwell_ce_phys_mode(uvm_push_t *push, uvm_gpu_address_t dst, uvm_gpu_address_t src);
 NvU32 uvm_hal_ampere_ce_phys_mode(uvm_push_t *push, uvm_gpu_address_t dst, uvm_gpu_address_t src);
+NvU32 uvm_hal_hopper_ce_phys_mode(uvm_push_t *push, uvm_gpu_address_t dst, uvm_gpu_address_t src);
 
 typedef NvU32 (*uvm_hal_ce_plc_mode_t)(void);
 NvU32 uvm_hal_maxwell_ce_plc_mode(void);
@@ -822,7 +817,6 @@ struct uvm_host_hal_struct
     uvm_hal_host_tlb_invalidate_phys_t tlb_invalidate_phys;
     uvm_hal_host_tlb_invalidate_test_t tlb_invalidate_test;
     uvm_hal_host_tlb_flush_prefetch_t tlb_flush_prefetch;
-    uvm_hal_host_l2_invalidate_noncoh_sysmem_t l2_invalidate_noncoh_sysmem;
     uvm_hal_fault_buffer_replay_t replay_faults;
     uvm_hal_fault_cancel_global_t cancel_faults_global;
     uvm_hal_fault_cancel_targeted_t cancel_faults_targeted;

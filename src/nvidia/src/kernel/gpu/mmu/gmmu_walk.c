@@ -835,7 +835,6 @@ _gmmuWalkCBFillEntries
     OBJGPU            *pGpu           = pUserCtx->pGpu;
     KernelGmmu        *pKernelGmmu    = GPU_GET_KERNEL_GMMU(pGpu);
     MemoryManager     *pMemoryManager = GPU_GET_MEMORY_MANAGER(pGpu);
-    KernelBus         *pKernelBus     = GPU_GET_KERNEL_BUS(pGpu);
     const GMMU_FMT    *pFmt      = pUserCtx->pGpuState->pFmt;
     NvBool             bMirror   = _mirrorLevel(pUserCtx, pLevelFmt);
     NvU8               maxPgDirs = _getMaxPageDirs(bMirror);
@@ -927,11 +926,7 @@ _gmmuWalkCBFillEntries
                     }
                     else
                     {
-                        if (kbusIsFlaDummyPageEnabled(pKernelBus) &&
-                            (pUserCtx->pGVAS->flags & VASPACE_FLAGS_FLA))
-                            pSparseEntry = &pUserCtx->pGpuState->flaDummyPage.pte;
-                        else
-                            pSparseEntry = &pFam->sparsePte;
+                        pSparseEntry = &pFam->sparsePte;
                     }
                 }
 

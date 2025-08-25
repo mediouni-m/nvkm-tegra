@@ -454,9 +454,6 @@ typedef struct NV208F_CTRL_FB_ECC_INJECTION_SUPPORTED_PARAMS {
  *
  *   address
  *      The physical DRAM address to be targeted by the write kill
- *
- *   bProdInjection
- *      Whether the write kill is set through the production injection flow or not
  */
 #define NV208F_CTRL_CMD_FB_ECC_SET_WRITE_KILL            (0x208f0511) /* finn: Evaluated from "(FINN_NV20_SUBDEVICE_DIAG_FB_INTERFACE_ID << 8) | NV208F_CTRL_FB_ECC_SET_WRITE_KILL_PARAMS_MESSAGE_ID" */
 
@@ -464,7 +461,6 @@ typedef struct NV208F_CTRL_FB_ECC_INJECTION_SUPPORTED_PARAMS {
 
 typedef struct NV208F_CTRL_FB_ECC_SET_WRITE_KILL_PARAMS {
     NvBool setWriteKill;
-    NvBool bProdInjection;
     NV_DECLARE_ALIGNED(NvU64 address, 8);
 } NV208F_CTRL_FB_ECC_SET_WRITE_KILL_PARAMS;
 

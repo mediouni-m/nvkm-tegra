@@ -2000,6 +2000,10 @@ void osGetTimeoutParams(OBJGPU *pGpu, NvU32 *pTimeoutUs, NvU32 *pScale, NvU32 *p
             *pTimeoutUs = 30 * 1000000;
             break;
         }
+
+        // Temporary WAR: increase GSP timeout on GB20b, bug 5204827
+        if (IsGB20B(pGpu) && !pGpu->gspRmInitialized)
+            *pTimeoutUs = 10 * 1000000;
     }
 
     *pFlags = GPU_TIMEOUT_FLAGS_OSTIMER;
@@ -3056,6 +3060,11 @@ NV_STATUS osGetVersionDump(void * pVoid)
 cleanup:
     os_free_mem(pOsVersionInfo);
     return rmStatus;
+}
+
+NV_STATUS osTegraiGpuPerfBoost(OBJGPU *pGpu, NvBool enable, NvU32 duration)
+{
+    return os_tegra_igpu_perf_boost(pGpu->pOsGpuInfo, enable, duration);
 }
 
 NV_STATUS osGetVersion(NvU32 *majorVer, NvU32 *minorVer, NvU32 *buildNum, NvU16 *unusedPatchVersion, NvU16 *unusedProductType)

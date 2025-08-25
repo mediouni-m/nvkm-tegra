@@ -3718,7 +3718,7 @@ gpumgrSetGpuInitDisabledNvlinks_IMPL
     OBJSYS     *pSys = SYS_GET_INSTANCE();
     OBJGPUMGR  *pGpuMgr = SYS_GET_GPUMGR(pSys);
     NV_STATUS   status = NV_ERR_INVALID_DEVICE;
-    NV2080_NVLINK_BIT_VECTOR localLinkMask;
+    NVLINK_BIT_VECTOR localLinkMask;
     NV2080_CTRL_NVLINK_LINK_MASK links = {0};
     NvU32 i;
 
@@ -3927,7 +3927,12 @@ _gpumgrIsP2PObjectPresent(void)
         pGpu != NULL;
         pGpu = gpumgrGetNextGpu(attachedGpuMask, &gpuIndex))
     {
-        pKernelBus  = GPU_GET_KERNEL_BUS(pGpu);
+        pKernelBus = GPU_GET_KERNEL_BUS(pGpu);
+        if (pKernelBus == NULL)
+        {
+            continue;
+        }
+
         if (pKernelBus->totalP2pObjectsAliveRefCount > 0)
         {
             return NV_TRUE;
@@ -4900,5 +4905,47 @@ NvBool gpumgrIsDeviceMsixAllowed
     }
 
     return gpuIsMsixAllowed_TU102(bar0BaseAddr);
+}
+
+//
+// Workaround for Bug 5041782
+// There is a BAR firewall that will prevent any reads/writes to the BAR
+// register space while a reset is still pending. We must wait for this
+// to drop. Return true if the wait is successful, false otherwise
+//
+NvBool gpumgrWaitForBarFirewall
+(
+    NvU32 domain,
+    NvU8  bus,
+    NvU8  device,
+    NvU8  function,
+    NvU16 devId,
+    NvU16 subsystemId
+)
+{
+
+    if (
+        (devId >= 0x2900 && devId <= 0x29FF)
+        || (devId >= 0x3180 && devId <= 0x327F)
+        )
+    {
+        //
+        // Skip BAR firewall check for vGPU devices.
+        // GPU: Umbriel-B200, DevId 0x2901
+        // SSIDs: Timesliced vGPU - 0x21EA
+        //        MIG mode vGPU   - 0x21D7 to 0x21DD
+        //
+        if ((devId == 0x2901) && ((subsystemId == 0x21EA) || (subsystemId >= 0x21D7 && subsystemId <= 0x21DD)))
+            return NV_TRUE;
+
+        return gpuWaitForBarFirewall_GB100(domain, bus, device, function);
+    }
+
+    if (devId >= 0x2B80 && devId <= 0x2F7F)
+    {
+        return gpuWaitForBarFirewall_GB202(domain, bus, device, function);
+    }
+
+    return NV_TRUE;
 }
 

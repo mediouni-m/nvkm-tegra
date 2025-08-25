@@ -78,6 +78,13 @@ dceclientInitRpcInfra_IMPL
 
     pDceClient->pRpc->maxRpcSize = DCE_MAX_RPC_MSG_SIZE;
 
+    pDceClient->pRpc->message_buffer = portMemAllocNonPaged(DCE_MAX_RPC_MSG_SIZE);
+    if (pDceClient->pRpc->message_buffer == NULL)
+    {
+        NV_PRINTF(LEVEL_ERROR, "Cannot allocate memory for message_buffer\n");
+        goto done;
+    }
+
     // Register Synchronous IPC client for RPC to DCE RM
     pDceClient->clientId[DCE_CLIENT_RM_IPC_TYPE_SYNC] = 0;
     nvStatus = osTegraDceRegisterIpcClient(DCE_CLIENT_RM_IPC_TYPE_SYNC,
@@ -87,7 +94,7 @@ dceclientInitRpcInfra_IMPL
     {
         NV_PRINTF(LEVEL_ERROR, "Register dce ipc client failed for DCE_CLIENT_RM_IPC_TYPE_SYNC error 0x%x\n",
                                nvStatus);
-        goto ipc_register_fail;
+        goto done;
     }
 
     NV_PRINTF(LEVEL_INFO, "Registered dce ipc client DCE_CLIENT_RM_IPC_TYPE_SYNC handle: 0x%x\n",
@@ -102,12 +109,12 @@ dceclientInitRpcInfra_IMPL
     {
         NV_PRINTF(LEVEL_ERROR, "Register dce ipc client failed for DCE_CLIENT_RM_IPC_TYPE_EVENT error 0x%x\n",
                                nvStatus);
-        goto ipc_register_fail;
+        goto done;
     }
     NV_PRINTF(LEVEL_INFO, "Register dce ipc client DCE_CLIENT_RM_IPC_TYPE_EVENT: 0x%x\n",
                            pDceClient->clientId[DCE_CLIENT_RM_IPC_TYPE_EVENT]);
 
-ipc_register_fail:
+done:
     if (nvStatus != NV_OK)
     {
         dceclientDeinitRpcInfra(pDceClient);
@@ -161,8 +168,12 @@ dceclientDeinitRpcInfra_IMPL
         osTegraDceUnregisterIpcClient(pDceClient->clientId[i]);
     }
 
-    portMemFree(pDceClient->pRpc);
-    pDceClient->pRpc = NULL;
+    if (pDceClient->pRpc != NULL)
+    {
+        portMemFree(pDceClient->pRpc->message_buffer);
+        portMemFree(pDceClient->pRpc);
+        pDceClient->pRpc = NULL;
+    }
 }
 
 NV_STATUS
@@ -245,39 +256,6 @@ static void _dceclientrmPrintHdr
               _dceRpcGetMessageHeader(pRpc)->header_version, _dceRpcGetMessageHeader(pRpc)->signature,
               _dceRpcGetMessageHeader(pRpc)->length, _dceRpcGetMessageHeader(pRpc)->function,
               _dceRpcGetMessageHeader(pRpc)->rpc_result);
-}
-
-/**
- * Allocate memory for rpc message
- * TODO : Change static allocation of 4K to
- * a better dynamic allocation
- */
-static NV_STATUS _dceRpcAllocateMemory
-(
-    OBJRPC *pRpc
-)
-{
-    NvU32 *message_buffer;
-
-    message_buffer = portMemAllocNonPaged(DCE_MAX_RPC_MSG_SIZE);
-    if (message_buffer == NULL)
-    {
-        NV_PRINTF(LEVEL_ERROR, "Cannot allocate memory for message_buffer\n");
-        return NV_ERR_INSUFFICIENT_RESOURCES;
-    }
-
-    pRpc->message_buffer = message_buffer;
-
-    return NV_OK;
-}
-
-static void _dceRpcFreeMemory
-(
-    OBJRPC *pRpc
-)
-{
-    portMemFree(pRpc->message_buffer);
-    pRpc->message_buffer = NULL;
 }
 
 /**
@@ -429,13 +407,6 @@ NV_STATUS rpcRmApiControl_dce
 
     NV_PRINTF(LEVEL_INFO, "NVRM_RPC_DCE : Prepare and send RmApiControl RPC [cmd:0x%x]\n", cmd);
 
-    status = _dceRpcAllocateMemory(pRpc);
-    if (status != NV_OK)
-    {
-        NV_PRINTF(LEVEL_ERROR, "NVRM_RPC_DCE: Memory Allocation Failed\n");
-        goto done;
-    }
-
     msg_data = _dceRpcGetMessageData(pRpc);
     rpc_params = &msg_data->gsp_rm_control_v;
 
@@ -464,7 +435,8 @@ NV_STATUS rpcRmApiControl_dce
     status = _dceRpcGetRpcResult(pRpc);
     if (status != NV_OK)
     {
-        NV_PRINTF(LEVEL_ERROR, "NVRM_RPC_DCE: Failed RM ctrl call cmd:0x%x result 0x%x: %s\n",
+         NV_PRINTF(status != NV_ERR_NOT_SUPPORTED ? LEVEL_ERROR : LEVEL_INFO,
+		  "NVRM_RPC_DCE: Failed RM ctrl call cmd:0x%x result 0x%x: %s\n",
                   cmd, status, nvstatusToString(status));
     }
     else
@@ -475,8 +447,6 @@ NV_STATUS rpcRmApiControl_dce
     portMemCopy(pParamStructPtr, paramsSize, rpc_params->params, paramsSize);
 
 done:
-    if (pRpc->message_buffer)
-        _dceRpcFreeMemory(pRpc);
     return status;
 }
 
@@ -501,10 +471,6 @@ NV_STATUS rpcRmApiAlloc_dce
     NvBool bNullAllowed;
 
     NV_PRINTF(LEVEL_INFO, "NVRM_RPC_DCE: Prepare and send RmApiAlloc RPC\n");
-
-    NV_ASSERT_OK_OR_GOTO(status,
-                         _dceRpcAllocateMemory(pRpc),
-                         done);
 
     msg_data = _dceRpcGetMessageData(pRpc);
     rpc_params = &msg_data->gsp_rm_alloc_v;
@@ -560,8 +526,6 @@ NV_STATUS rpcRmApiAlloc_dce
     NV_PRINTF(LEVEL_INFO, "NVRM_RPC_DCE: RPC for GSP RM Alloc Successful\n");
 
 done:
-    if (pRpc->message_buffer)
-        _dceRpcFreeMemory(pRpc);
     return status;
 }
 
@@ -576,9 +540,6 @@ NV_STATUS rpcRmApiFree_dce(RM_API *pRmApi, NvHandle hClient, NvHandle hObject)
 
     NV_PRINTF(LEVEL_INFO, "NVRM_RPC_DCE Free "
               "RPC Called for hClient: 0x%x\n", hClient);
-
-    status = _dceRpcAllocateMemory(pRpc);
-    NV_ASSERT_OK_OR_RETURN(status);
 
     msg_data = _dceRpcGetMessageData(pRpc);
     rpc_params = &msg_data->free_v.params;
@@ -611,9 +572,6 @@ NV_STATUS rpcRmApiFree_dce(RM_API *pRmApi, NvHandle hClient, NvHandle hObject)
     NV_PRINTF(LEVEL_INFO, "NVRM_RPC_DCE: RPC for Free Successful\n");
 
 done:
-    if (pRpc->message_buffer)
-        _dceRpcFreeMemory(pRpc);
-
     return status;
 }
 
@@ -638,9 +596,6 @@ NV_STATUS rpcRmApiDupObject_dce
     NV_PRINTF(LEVEL_INFO, "NVRM_RPC_DCE Dup Object "
               "RPC Called for hClient: 0x%x\n", hClient);
 
-
-    status = _dceRpcAllocateMemory(pRpc);
-    NV_ASSERT_OK_OR_RETURN(status);
 
     msg_data = _dceRpcGetMessageData(pRpc);
     rpc_params = &msg_data->dup_object_v.params;
@@ -676,7 +631,6 @@ NV_STATUS rpcRmApiDupObject_dce
     NV_PRINTF(LEVEL_INFO, "NVRM_RPC_DCE: RPC for DUP OBJECT Successful\n");
 
 done:
-    portMemFree(pRpc->message_buffer);
     return status;
 }
 
@@ -697,9 +651,6 @@ rpcDceRmInit_dce
 
     NV_PRINTF(LEVEL_INFO, "NVRM_RPC_DCE RPC to trigger %s called\n",
               bInit ? "RmInitAdapter" : "RmShutdownAdapter");
-
-    status = _dceRpcAllocateMemory(pRpc);
-    NV_ASSERT_OK_OR_RETURN(status);
 
     msg_data = _dceRpcGetMessageData(pRpc);
     rpc_params = &msg_data->dce_rm_init_v;
@@ -749,6 +700,5 @@ rpcDceRmInit_dce
     }
 
 done:
-    portMemFree(pRpc->message_buffer);
     return status;
 }

@@ -202,7 +202,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__Intr =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_intrDestruct(Intr*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_Intr(Intr *pThis) {
     __nvoc_intrDestruct(pThis);

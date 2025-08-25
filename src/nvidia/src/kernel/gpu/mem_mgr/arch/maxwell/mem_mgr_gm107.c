@@ -49,7 +49,6 @@
 
 #include "vgpu/rpc.h"
 #include "vgpu/vgpu_events.h"
-#include "nvdevid.h"
 
 //
 // statics
@@ -578,7 +577,6 @@ memmgrGetBAR1InfoForDevice_GM107
     OBJEHEAP      *pVASHeap;
     NV_RANGE       bar1VARange = NV_RANGE_EMPTY;
     RsClient      *pClient = RES_GET_CLIENT(pDevice);
-    KernelMIGManager *pKernelMIGManager = GPU_GET_KERNEL_MIG_MANAGER(pGpu);
 
     /*
      * For legacy vGPU and SRIOV heavy, get BAR1 information from vGPU plugin.
@@ -629,60 +627,54 @@ memmgrGetBAR1InfoForDevice_GM107
         bar1Info->bar1AvailSize = 0;
         bar1Info->bar1MaxContigAvailSize = 0;
 
-        if (pVASHeap != NULL)
+        if (!kbusIsStaticBar1Enabled(pGpu, pKernelBus))
         {
-            pVASHeap->eheapInfoForRange(pVASHeap, bar1VARange, NULL, &largestFreeSize, NULL, &freeSize);
-
-            // In the case of static BAR1, this is the best-effort max from the dynamic region
-            bar1Info->bar1MaxContigAvailSize = (NvU32)(largestFreeSize / 1024);
-
-            if ((!kbusIsStaticBar1Enabled(pGpu, pKernelBus)) ||
-                ((pKernelMIGManager != NULL) && kmigmgrIsMIGMemPartitioningEnabled(pGpu, pKernelMIGManager) && !kmigmgrIsDeviceUsingDeviceProfiling(pGpu, pKernelMIGManager, pDevice) ))
+            // normal non-static BAR1 case
+            if (pVASHeap != NULL)
             {
-                // normal non-static BAR1 case
-                // If VGPU, then the partitionable range falls outside of static BAR1 range
+                pVASHeap->eheapInfoForRange(pVASHeap, bar1VARange, NULL, &largestFreeSize, NULL, &freeSize);
                 bar1Info->bar1AvailSize = (NvU32)(freeSize / 1024);
+                bar1Info->bar1MaxContigAvailSize = (NvU32)(largestFreeSize / 1024);
             }
-            else
-            {
-                //
-                // Actual BAR1 usage isn't interesting in static BAR1 because all the
-                // client BAR1 is already mapped. Also BAR1 >= client FB size.
-                // Get the real amount. Add back the bar1MapSize to account for the
-                // static mapping and subtract off how much of that is in use
-                // actual avail = eheap_freeSize + static_bar1_size - (FB in use)
-                //
-                // The last non-2MB aligned FB chunk will show up as consuming BAR1,
-                // but it doesn't. With this heuristic, we can't underflow or go over the
-                // BAR1 reported size.
-                //
-                NvU32 gfid;
-                NvU32 fbInUse;
-                Subdevice *pSubdevice;
+        }
+        else
+        {
+            //
+            // Actual BAR1 usage isn't interesting in static BAR1 because all the
+            // client BAR1 is already mapped. Also BAR1 >= client FB size.
+            // So free BAR1 that can stil be used is reported as
+            // bar1Size - FB in-use size
+            //
+            NV2080_CTRL_FB_GET_INFO_V2_PARAMS fbInfoParams = {0};
+            Subdevice *pSubdevice;
+            RM_API *pRmApi = rmapiGetInterface(RMAPI_GPU_LOCK_INTERNAL);
 
-                NV_ASSERT_OK_OR_RETURN(vgpuGetCallingContextGfid(pGpu, &gfid));
+            NvU32 fbInUse;
 
-                NV2080_CTRL_FB_GET_INFO_V2_PARAMS fbInfoParams = {0};
+            NV_ASSERT_OK_OR_RETURN(
+                subdeviceGetByInstance(pClient,
+                                       RES_GET_HANDLE(pDevice),
+                                       gpumgrGetSubDeviceInstanceFromGpu(pGpu),
+                                       &pSubdevice));
 
-                fbInfoParams.fbInfoList[0].index = NV2080_CTRL_FB_INFO_INDEX_HEAP_SIZE;
-                fbInfoParams.fbInfoList[1].index = NV2080_CTRL_FB_INFO_INDEX_HEAP_FREE;
-                fbInfoParams.fbInfoListSize = 2;
+            fbInfoParams.fbInfoList[0].index = NV2080_CTRL_FB_INFO_INDEX_HEAP_SIZE;
+            fbInfoParams.fbInfoList[1].index = NV2080_CTRL_FB_INFO_INDEX_HEAP_FREE;
 
-                NV_ASSERT_OK_OR_RETURN(
-                    subdeviceGetByInstance(pClient,
-                                           RES_GET_HANDLE(pDevice),
-                                           gpumgrGetSubDeviceInstanceFromGpu(pGpu),
-                                           &pSubdevice));
+            fbInfoParams.fbInfoListSize = 2;
 
-                // subdevice retrieval for this function is a bit circuitous here
-                NV_ASSERT_OK_OR_RETURN(subdeviceCtrlCmdFbGetInfoV2(pSubdevice, &fbInfoParams));
+            NV_ASSERT_OK_OR_RETURN(
+                pRmApi->Control(pRmApi, pClient->hClient, RES_GET_HANDLE(pSubdevice),
+                                NV2080_CTRL_CMD_FB_GET_INFO_V2,
+                                &fbInfoParams,
+                                sizeof(fbInfoParams)));
 
-                fbInUse = fbInfoParams.fbInfoList[0].data -
-                          fbInfoParams.fbInfoList[1].data;
+            fbInUse = fbInfoParams.fbInfoList[0].data -
+                      fbInfoParams.fbInfoList[1].data;
 
-                bar1Info->bar1AvailSize = ((freeSize + pKernelBus->bar1[gfid].staticBar1.size) / 1024) - fbInUse;
+            bar1Info->bar1AvailSize = bar1Info->bar1Size - fbInUse;
 
-            }
+            // Bug 4087553: we're requeted to return 0 for now
+            bar1Info->bar1MaxContigAvailSize = 0;
         }
     }
     else
@@ -1397,36 +1389,14 @@ memmgrGetRsvdSizeForSr_GM107
     MemoryManager *pMemoryManager
 )
 {
-    //
-    // Temporary WAR to override WDDM S/R buffer for specific skus
-    // Bug 5327051
-    //
-    static const NvU16 gb20x_devid[] = { 0x2B8C };
-    NvU32  pciDeviceID = DRF_VAL(_PCI, _DEVID, _DEVICE, pGpu->idInfo.PCIDeviceID);
-    NvBool overrideFbsrRsvdBufferSize = NV_FALSE;
-
-    for (NvU32 i = 0; i < NV_ARRAY_ELEMENTS(gb20x_devid); i++)
-    {
-        if (pciDeviceID == gb20x_devid[i])
-        {
-            overrideFbsrRsvdBufferSize = NV_TRUE;
-            break;
-        }
-    }
-
     if (((pMemoryManager->Ram.fbTotalMemSizeMb >> 10) >= 31) || IS_GSP_CLIENT(pGpu))
     {
         //
         // We need to reserve more memory for S/R if
-        // 1. FB size is >= 31GB  Bug Id: 2468357
+        // 1. FB size is > 32GB  Bug Id: 2468357
         // 2. Or GSP is enabled  Bug Id: 4312881
         //
         return 512 * 1024 * 1024;
-    }
-    else if (overrideFbsrRsvdBufferSize)
-    {
-        // Bug 5327051: WAR to override WDDM S/R buffer for specific skus
-        return 300 * 1024 * 1024;
     }
     else
     {

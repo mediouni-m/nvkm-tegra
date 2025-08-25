@@ -45,8 +45,6 @@
 #include "resource_desc.h"
 #include "platform/sli/sli.h"
 
-#include "mem_mgr/fla_mem.h"
-
 #include "vgpu/vgpu_version.h"
 #include "virtualization/kernel_vgpu_mgr.h"
 
@@ -434,6 +432,11 @@ CliGetSystemP2pCaps
                   gpuIds[localGpuIndex]);
         rmStatus = NV_ERR_INVALID_ARGUMENT;
         goto done;
+    }
+
+    if (pGpuLocal->getProperty(pGpuLocal, PDB_PROP_GPU_TEGRA_SOC_NVDISPLAY))
+    {
+        return NV_ERR_NOT_SUPPORTED;
     }
 
     rmStatus = p2pGetCapsStatus(gpuMask, &p2pWriteCapStatus,
@@ -1747,29 +1750,6 @@ cliresCtrlCmdGpuDetachIds_IMPL
 done:
     portMemFree(pGpuAttachedIds);
     return status;
-}
-
-NV_STATUS
-cliresCtrlCmdGpuGetSvmSize_IMPL
-(
-    RmClientResource *pRmCliRes,
-    NV0000_CTRL_GPU_GET_SVM_SIZE_PARAMS *pSvmSizeGetParams
-)
-{
-    OBJGPU *pGpu = NULL;
-
-    // error check incoming gpu id
-    pGpu = gpumgrGetGpuFromId(pSvmSizeGetParams->gpuId);
-    if (pGpu == NULL)
-    {
-        NV_PRINTF(LEVEL_WARNING, "GET_SVM_SIZE: bad gpuid: 0x%x\n",
-                  pSvmSizeGetParams->gpuId);
-        return NV_ERR_INVALID_ARGUMENT;
-    }
-
-    // Get the SVM size in MB.
-    pSvmSizeGetParams->svmSize = 0;
-    return NV_OK;
 }
 
 NV_STATUS
@@ -3108,7 +3088,7 @@ nvpcf2xGetStaticParams_exit:
             NvU8 *pData = NULL;
             NvU32 i;
             NvU8 prevThreshold = 99;
-            NvU32 version;
+            NvU8 version;
             NvU16 size = NVPCF_DC_SYSTEM_POWER_LIMITS_TABLE_1X_HEADER_SIZE_04 +
                          (NVPCF_DC_SYSTEM_POWER_LIMITS_TABLE_VERSION_10_MAX_ENTRIES *
                          NVPCF_DC_SYSTEM_POWER_LIMITS_TABLE_1X_ENTRY_SIZE_11);
@@ -4972,12 +4952,6 @@ cliresCtrlCmdClientGetAddrSpaceType_IMPL
     if (pMemory != NULL)
     {
         NV_ASSERT_OK_OR_RETURN(memGetMapAddrSpace(pMemory, &callContext, pParams->mapFlags, &memType));
-
-        // Soon FlaMemory is deprecated. This is just a hack to keep compatibility.
-        if ((memType == ADDR_FBMEM) && (dynamicCast(pMemory, FlaMemory) != NULL))
-        {
-            memType = ADDR_FABRIC_V2;
-        }
     }
     else
     {

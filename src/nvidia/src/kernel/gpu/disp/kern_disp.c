@@ -1186,7 +1186,7 @@ NV_STATUS kdispOptimizePerFrameOsCallbacks_IMPL
                 // RM callback above - aka osVblankCallback.pParm3.
                 //
 
-                if (pCallback->bIsVblankNotifyEnable)
+                if (pCallback->bIsVblankNotifyEnable && !pKernelDisplay->bIsPanelReplayEnabled)
                 {
                     osVblankCallback.pProc(osVblankCallback.pParm1, osVblankCallback.pParm2);
                 }
@@ -1288,7 +1288,8 @@ void kdispApplyAggressiveVblankHandlingWar_IMPL
             {
                 kdispServiceLowLatencyIntrs_HAL(pGpu, pKernelDisplay,
                                                 0,
-                                                VBLANK_STATE_PROCESS_ALL_CALLBACKS,
+                                                (VBLANK_STATE_PROCESS_IMMEDIATE |
+                                                VBLANK_STATE_PROCESS_ALL_CALLBACKS),
                                                 NULL /* threadstate */,
                                                 NULL /* vblankIntrServicedHeadMask */,
                                                 &pending);
@@ -1760,7 +1761,6 @@ done:
     if (bIsLowLatencyInterruptLine)
     {
         kdispIntrRetrigger_HAL(pGpu, pKernelDisplay, DISP_INTERRUPT_VECTOR_LOW_LATENCY, pThreadState);
-        intrReenableIntrMask(pGpu, pIntr);
     }
 
     return;

@@ -444,20 +444,38 @@ knvlinkIsNvleEnabled_GB100
 {
     NV2080_CTRL_NVLINK_SET_NVLE_ENABLED_STATE_PARAMS params;
     NV_STATUS status;
-    if (!(pKernelNvlink->getProperty(pKernelNvlink, PDB_PROP_KNVLINK_ENCRYPTION_ENABLED)))
+
+    if (pKernelNvlink->getProperty(pKernelNvlink, PDB_PROP_KNVLINK_ENCRYPTION_ENABLED))
     {
         //
-        // Nvlink Encryption PDB PROP is set when 
-        // 1. Nvlink Encryption regkey has been enabled AND
-        // 2. Encrypt Enable Bit is set by FSP AND
-        // 3. Secure Scratch Register Bit is set by FSP after reading the NVLE PRC Knob
+        // On MODS, just check PDB_PROP_KNVLINK_ENCRYPTION_ENABLED, on non-MODS platforms, check
+        // the following settings as well
         //
-
-        if (knvlinkIsEncryptEnSet_HAL(pGpu, pKernelNvlink) &&
-            gpuIsNvleModeEnabledInHw_HAL(pGpu)
-            )
+        if (!RMCFG_FEATURE_MODS_FEATURES)
         {
-            pKernelNvlink->setProperty(pKernelNvlink, PDB_PROP_KNVLINK_ENCRYPTION_ENABLED, NV_TRUE);
+            //
+            // Nvlink Encryption PDB PROP is set when 
+            // 1. Nvlink Encryption regkey has been enabled AND
+            // 2. Encrypt Enable Bit is set by FSP AND
+            // 3. Secure Scratch Register Bit is set by FSP after reading the NVLE PRC Knob
+            //
+            if (!(knvlinkIsEncryptEnSet_HAL(pGpu, pKernelNvlink)
+                  && gpuIsNvleModeEnabledInHw_HAL(pGpu)
+                ))
+            {
+                //
+                // This is an error case, encrypt enable bit and secure scratch register should be set
+                // when CC is enabled.
+                //
+                NV_PRINTF(LEVEL_ERROR,
+                          "CC and Nvlink encryption features are enabled, "
+                          "but encrypt enable bit or PRC knob is not set! Disabling Nvlink encryption\n");
+                pKernelNvlink->setProperty(pKernelNvlink, PDB_PROP_KNVLINK_ENCRYPTION_ENABLED, NV_FALSE);
+            }
+            else
+            {
+                NV_PRINTF(LEVEL_ERROR, "CC and Nvlink encryption features are enabled on the GPU\n");
+            }
         }
     }
 

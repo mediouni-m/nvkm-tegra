@@ -170,9 +170,6 @@ struct VirtMemAllocator {
     NV_STATUS (*__dmaMapBuffer__)(struct OBJGPU *, struct VirtMemAllocator * /*this*/, struct OBJVASPACE *, PMEMORY_DESCRIPTOR, NvU64 *, NvU32, NvU32);  // halified (2 hals) body
     void (*__dmaUnmapBuffer__)(struct OBJGPU *, struct VirtMemAllocator * /*this*/, struct OBJVASPACE *, NvU64);  // halified (2 hals) body
 
-    // 1 PDB property
-//  NvBool PDB_PROP_DMA_IS_MISSING inherited from OBJENGSTATE
-
     // Data members
     NvU32 gpuGartCaps;
     NvU32 increaseRsvdPages;
@@ -239,7 +236,6 @@ extern const struct NVOC_CLASS_DEF __nvoc_class_def_VirtMemAllocator;
 #define PDB_PROP_DMA_IS_MISSING_BASE_CAST __nvoc_base_OBJENGSTATE.
 #define PDB_PROP_DMA_IS_MISSING_BASE_NAME PDB_PROP_ENGSTATE_IS_MISSING
 
-
 NV_STATUS __nvoc_objCreateDynamic_VirtMemAllocator(VirtMemAllocator**, Dynamic*, NvU32, va_list);
 
 NV_STATUS __nvoc_objCreate_VirtMemAllocator(VirtMemAllocator**, Dynamic*, NvU32);
@@ -247,74 +243,11 @@ NV_STATUS __nvoc_objCreate_VirtMemAllocator(VirtMemAllocator**, Dynamic*, NvU32)
     __nvoc_objCreate_VirtMemAllocator((ppNewObj), staticCast((pParent), Dynamic), (createFlags))
 
 
-// Wrapper macros for implementation functions
-NV_STATUS dmaAllocMap_IMPL(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma, struct OBJVASPACE *arg3, struct VirtualMemory *arg4, struct Memory *arg5, CLI_DMA_MAPPING_INFO *arg6);
-#ifdef __nvoc_virt_mem_allocator_h_disabled
-static inline NV_STATUS dmaAllocMap(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma, struct OBJVASPACE *arg3, struct VirtualMemory *arg4, struct Memory *arg5, CLI_DMA_MAPPING_INFO *arg6) {
-    NV_ASSERT_FAILED_PRECOMP("VirtMemAllocator was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_virt_mem_allocator_h_disabled
-#define dmaAllocMap(pGpu, pDma, arg3, arg4, arg5, arg6) dmaAllocMap_IMPL(pGpu, pDma, arg3, arg4, arg5, arg6)
-#endif // __nvoc_virt_mem_allocator_h_disabled
-
-NV_STATUS dmaFreeMap_IMPL(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma, struct OBJVASPACE *arg3, struct VirtualMemory *arg4, CLI_DMA_MAPPING_INFO *arg5, NvU32 flags);
-#ifdef __nvoc_virt_mem_allocator_h_disabled
-static inline NV_STATUS dmaFreeMap(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma, struct OBJVASPACE *arg3, struct VirtualMemory *arg4, CLI_DMA_MAPPING_INFO *arg5, NvU32 flags) {
-    NV_ASSERT_FAILED_PRECOMP("VirtMemAllocator was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_virt_mem_allocator_h_disabled
-#define dmaFreeMap(pGpu, pDma, arg3, arg4, arg5, flags) dmaFreeMap_IMPL(pGpu, pDma, arg3, arg4, arg5, flags)
-#endif // __nvoc_virt_mem_allocator_h_disabled
-
-#ifdef __nvoc_virt_mem_allocator_h_disabled
-static inline NV_STATUS dmaInit(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma) {
-    NV_ASSERT_FAILED_PRECOMP("VirtMemAllocator was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_virt_mem_allocator_h_disabled
-#define dmaInit(pGpu, pDma) dmaInit_GM107(pGpu, pDma)
-#endif // __nvoc_virt_mem_allocator_h_disabled
-
-#ifdef __nvoc_virt_mem_allocator_h_disabled
-static inline NV_STATUS dmaConstructHal(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma) {
-    NV_ASSERT_FAILED_PRECOMP("VirtMemAllocator was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_virt_mem_allocator_h_disabled
-#define dmaConstructHal(pGpu, pDma) dmaConstructHal_VF(pGpu, pDma)
-#endif // __nvoc_virt_mem_allocator_h_disabled
-
-#define __nvoc_dmaDestruct(pDma) dmaDestruct_GM107(pDma)
-
-#ifdef __nvoc_virt_mem_allocator_h_disabled
-static inline NV_STATUS dmaInitGart(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma) {
-    NV_ASSERT_FAILED_PRECOMP("VirtMemAllocator was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_virt_mem_allocator_h_disabled
-#define dmaInitGart(pGpu, pDma) dmaInitGart_GM107(pGpu, pDma)
-#endif // __nvoc_virt_mem_allocator_h_disabled
-
-#ifdef __nvoc_virt_mem_allocator_h_disabled
-static inline struct OBJVASPACE * dmaGetPrivateVAS(struct VirtMemAllocator *pDma) {
-    NV_ASSERT_FAILED_PRECOMP("VirtMemAllocator was disabled!");
-    return NULL;
-}
-#else // __nvoc_virt_mem_allocator_h_disabled
-#define dmaGetPrivateVAS(pDma) dmaGetPrivateVAS_fa6e19(pDma)
-#endif // __nvoc_virt_mem_allocator_h_disabled
-
-
-// Wrapper macros for halified functions
+// Wrapper macros
 #define dmaConstructEngine_FNPTR(pDma) pDma->__nvoc_metadata_ptr->vtable.__dmaConstructEngine__
 #define dmaConstructEngine(pGpu, pDma, arg3) dmaConstructEngine_DISPATCH(pGpu, pDma, arg3)
 #define dmaStateInitLocked_FNPTR(pDma) pDma->__nvoc_metadata_ptr->vtable.__dmaStateInitLocked__
 #define dmaStateInitLocked(pGpu, pDma) dmaStateInitLocked_DISPATCH(pGpu, pDma)
-#define dmaInit_HAL(pGpu, pDma) dmaInit(pGpu, pDma)
-#define dmaConstructHal_HAL(pGpu, pDma) dmaConstructHal(pGpu, pDma)
-#define dmaInitGart_HAL(pGpu, pDma) dmaInitGart(pGpu, pDma)
 #define dmaAllocMapping_FNPTR(pDma) pDma->__dmaAllocMapping__
 #define dmaAllocMapping(pGpu, pDma, arg3, arg4, arg5, arg6, arg7, arg8, arg9) dmaAllocMapping_DISPATCH(pGpu, pDma, arg3, arg4, arg5, arg6, arg7, arg8, arg9)
 #define dmaAllocMapping_HAL(pGpu, pDma, arg3, arg4, arg5, arg6, arg7, arg8, arg9) dmaAllocMapping_DISPATCH(pGpu, pDma, arg3, arg4, arg5, arg6, arg7, arg8, arg9)
@@ -348,7 +281,6 @@ static inline struct OBJVASPACE * dmaGetPrivateVAS(struct VirtMemAllocator *pDma
 #define dmaStatePostLoad_FNPTR(pDma) pDma->__nvoc_metadata_ptr->vtable.__dmaStatePostLoad__
 #define dmaStatePostLoad(pGpu, pDma, arg3) dmaStatePostLoad_DISPATCH(pGpu, pDma, arg3)
 #define dmaStatePostLoad_HAL(pGpu, pDma, arg3) dmaStatePostLoad_DISPATCH(pGpu, pDma, arg3)
-#define dmaGetPrivateVAS_HAL(pDma) dmaGetPrivateVAS(pDma)
 #define dmaInitMissing_FNPTR(pEngstate) pEngstate->__nvoc_base_OBJENGSTATE.__nvoc_metadata_ptr->vtable.__engstateInitMissing__
 #define dmaInitMissing(pGpu, pEngstate) dmaInitMissing_DISPATCH(pGpu, pEngstate)
 #define dmaStatePreInitLocked_FNPTR(pEngstate) pEngstate->__nvoc_base_OBJENGSTATE.__nvoc_metadata_ptr->vtable.__engstateStatePreInitLocked__
@@ -472,6 +404,17 @@ static inline NvBool dmaIsPresent_DISPATCH(struct OBJGPU *pGpu, struct VirtMemAl
 NV_STATUS dmaInit_GM107(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma);
 
 
+#ifdef __nvoc_virt_mem_allocator_h_disabled
+static inline NV_STATUS dmaInit(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma) {
+    NV_ASSERT_FAILED_PRECOMP("VirtMemAllocator was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_virt_mem_allocator_h_disabled
+#define dmaInit(pGpu, pDma) dmaInit_GM107(pGpu, pDma)
+#endif //__nvoc_virt_mem_allocator_h_disabled
+
+#define dmaInit_HAL(pGpu, pDma) dmaInit(pGpu, pDma)
+
 NV_STATUS dmaConstructHal_VF(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma);
 
 static inline NV_STATUS dmaConstructHal_56cd7a(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma) {
@@ -479,16 +422,50 @@ static inline NV_STATUS dmaConstructHal_56cd7a(struct OBJGPU *pGpu, struct VirtM
 }
 
 
+#ifdef __nvoc_virt_mem_allocator_h_disabled
+static inline NV_STATUS dmaConstructHal(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma) {
+    NV_ASSERT_FAILED_PRECOMP("VirtMemAllocator was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_virt_mem_allocator_h_disabled
+#define dmaConstructHal(pGpu, pDma) dmaConstructHal_VF(pGpu, pDma)
+#endif //__nvoc_virt_mem_allocator_h_disabled
+
+#define dmaConstructHal_HAL(pGpu, pDma) dmaConstructHal(pGpu, pDma)
+
 void dmaDestruct_GM107(struct VirtMemAllocator *pDma);
 
 
+#define __nvoc_dmaDestruct(pDma) dmaDestruct_GM107(pDma)
 NV_STATUS dmaInitGart_GM107(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma);
 
+
+#ifdef __nvoc_virt_mem_allocator_h_disabled
+static inline NV_STATUS dmaInitGart(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma) {
+    NV_ASSERT_FAILED_PRECOMP("VirtMemAllocator was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_virt_mem_allocator_h_disabled
+#define dmaInitGart(pGpu, pDma) dmaInitGart_GM107(pGpu, pDma)
+#endif //__nvoc_virt_mem_allocator_h_disabled
+
+#define dmaInitGart_HAL(pGpu, pDma) dmaInitGart(pGpu, pDma)
 
 static inline struct OBJVASPACE *dmaGetPrivateVAS_fa6e19(struct VirtMemAllocator *pDma) {
     return ((void *)0);
 }
 
+
+#ifdef __nvoc_virt_mem_allocator_h_disabled
+static inline struct OBJVASPACE *dmaGetPrivateVAS(struct VirtMemAllocator *pDma) {
+    NV_ASSERT_FAILED_PRECOMP("VirtMemAllocator was disabled!");
+    return NULL;
+}
+#else //__nvoc_virt_mem_allocator_h_disabled
+#define dmaGetPrivateVAS(pDma) dmaGetPrivateVAS_fa6e19(pDma)
+#endif //__nvoc_virt_mem_allocator_h_disabled
+
+#define dmaGetPrivateVAS_HAL(pDma) dmaGetPrivateVAS(pDma)
 
 NV_STATUS dmaConstructEngine_IMPL(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma, ENGDESCRIPTOR arg3);
 
@@ -555,6 +532,28 @@ static inline void dmaUnmapBuffer_f2d351(struct OBJGPU *pGpu, struct VirtMemAllo
 }
 
 NV_STATUS dmaStatePostLoad_GM107(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma, NvU32 arg3);
+
+NV_STATUS dmaAllocMap_IMPL(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma, struct OBJVASPACE *arg3, struct VirtualMemory *arg4, struct Memory *arg5, CLI_DMA_MAPPING_INFO *arg6);
+
+#ifdef __nvoc_virt_mem_allocator_h_disabled
+static inline NV_STATUS dmaAllocMap(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma, struct OBJVASPACE *arg3, struct VirtualMemory *arg4, struct Memory *arg5, CLI_DMA_MAPPING_INFO *arg6) {
+    NV_ASSERT_FAILED_PRECOMP("VirtMemAllocator was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_virt_mem_allocator_h_disabled
+#define dmaAllocMap(pGpu, pDma, arg3, arg4, arg5, arg6) dmaAllocMap_IMPL(pGpu, pDma, arg3, arg4, arg5, arg6)
+#endif //__nvoc_virt_mem_allocator_h_disabled
+
+NV_STATUS dmaFreeMap_IMPL(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma, struct OBJVASPACE *arg3, struct VirtualMemory *arg4, CLI_DMA_MAPPING_INFO *arg5, NvU32 flags);
+
+#ifdef __nvoc_virt_mem_allocator_h_disabled
+static inline NV_STATUS dmaFreeMap(struct OBJGPU *pGpu, struct VirtMemAllocator *pDma, struct OBJVASPACE *arg3, struct VirtualMemory *arg4, CLI_DMA_MAPPING_INFO *arg5, NvU32 flags) {
+    NV_ASSERT_FAILED_PRECOMP("VirtMemAllocator was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_virt_mem_allocator_h_disabled
+#define dmaFreeMap(pGpu, pDma, arg3, arg4, arg5, flags) dmaFreeMap_IMPL(pGpu, pDma, arg3, arg4, arg5, flags)
+#endif //__nvoc_virt_mem_allocator_h_disabled
 
 #undef PRIVATE_FIELD
 

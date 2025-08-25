@@ -891,7 +891,7 @@ NV_STATUS uvm_test_va_space_allow_movable_allocations(UVM_TEST_VA_SPACE_ALLOW_MO
 // (migrations, cache invalidates, etc.).
 //
 // Locking:
-//  - vmf->vma->vm_mm->mmap_lock must be held in at least read mode. Note, that
+//  - vma->vm_mm->mmap_lock must be held in at least read mode. Note, that
 //    might not be the same as current->mm->mmap_lock.
 // Returns:
 // VM_FAULT_NOPAGE: if page was faulted in OK
@@ -899,21 +899,25 @@ NV_STATUS uvm_test_va_space_allow_movable_allocations(UVM_TEST_VA_SPACE_ALLOW_MO
 // VM_FAULT_OOM: if system memory wasn't available.
 // VM_FAULT_SIGBUS: if a CPU mapping to fault_addr cannot be accessed,
 //     for example because it's within a range group which is non-migratable.
-vm_fault_t uvm_va_space_cpu_fault_managed(uvm_va_space_t *va_space, struct vm_fault *vmf);
+vm_fault_t uvm_va_space_cpu_fault_managed(uvm_va_space_t *va_space,
+                                          struct vm_area_struct *vma,
+                                          struct vm_fault *vmf);
 
 // Handle a CPU fault in the given VA space for a HMM allocation,
 // performing any operations necessary to establish a coherent CPU mapping
 // (migrations, cache invalidates, etc.).
 //
 // Locking:
-//  - vmf->vma->vm_mm->mmap_lock must be held in at least read mode. Note, that
+//  - vma->vm_mm->mmap_lock must be held in at least read mode. Note, that
 //    might not be the same as current->mm->mmap_lock.
 // Returns:
 // VM_FAULT_NOPAGE: if page was faulted in OK
 //     (possibly or'ed with VM_FAULT_MAJOR if a migration was needed).
 // VM_FAULT_OOM: if system memory wasn't available.
 // VM_FAULT_SIGBUS: if a CPU mapping to fault_addr cannot be accessed.
-vm_fault_t uvm_va_space_cpu_fault_hmm(uvm_va_space_t *va_space, struct vm_fault *vmf);
+vm_fault_t uvm_va_space_cpu_fault_hmm(uvm_va_space_t *va_space,
+                                      struct vm_area_struct *vma,
+                                      struct vm_fault *vmf);
 
 static bool uvm_va_space_has_integrated_gpu(uvm_va_space_t *va_space)
 {

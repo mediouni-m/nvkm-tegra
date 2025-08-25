@@ -170,10 +170,7 @@ ceutilsConstruct_IMPL
     status = memmgrMemUtilsGetCopyEngineClass_HAL(pGpu, pMemoryManager, &pCeUtils->hTdCopyClass);
     NV_ASSERT_OR_GOTO(status == NV_OK, free_channel);
 
-    if (((pCeUtils->hTdCopyClass == HOPPER_DMA_COPY_A)
-        || (pCeUtils->hTdCopyClass == BLACKWELL_DMA_COPY_A)
-        || (pCeUtils->hTdCopyClass == BLACKWELL_DMA_COPY_B)
-        ) && !pChannel->bUseVasForCeCopy)
+    if (pCeUtils->hTdCopyClass >= HOPPER_DMA_COPY_A && !pChannel->bUseVasForCeCopy)
     {
         pChannel->type = FAST_SCRUBBER_CHANNEL;
         NV_PRINTF(LEVEL_INFO, "Enabled fast scrubber in construct.\n");
@@ -355,7 +352,7 @@ _ceUtilsFastScrubEnabled
     return ((pChannel->type == FAST_SCRUBBER_CHANNEL) &&
             (!pChannelPbInfo->bCeMemcopy) &&
             (pChannelPbInfo->pattern == 0) &&
-            (pChannelPbInfo->dstAddressSpace == ADDR_FBMEM) &&
+            (pChannelPbInfo->dstAddressSpace == ADDR_FBMEM || pGpu->getProperty(pGpu, PDB_PROP_GPU_ZERO_FB)) &&
             (NV_IS_ALIGNED64(pChannelPbInfo->dstAddr, MEMUTIL_SCRUB_OFFSET_ALIGNMENT)) &&
             (NV_IS_ALIGNED(pChannelPbInfo->size, MEMUTIL_SCRUB_LINE_LENGTH_ALIGNMENT)));
 }
@@ -541,7 +538,7 @@ ceutilsMemset_IMPL
 
         NV_PRINTF(LEVEL_INFO, "CeUtils Memset dstAddr: %llx,  size: %x\n", dstAddr, memsetSizeContig);
 
-        channelPbInfo.dstAddr = memdescGetPtePhysAddr(pMemDesc, addrTranslation, offset);;
+        channelPbInfo.dstAddr = dstAddr;
         channelPbInfo.size = memsetSizeContig;
         status = _ceutilsSubmitPushBuffer(pChannel, bPipelined, memsetSizeContig == memsetLength, &channelPbInfo);
         if (status != NV_OK)

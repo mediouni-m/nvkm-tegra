@@ -50,34 +50,11 @@ typedef enum
     // It is directly encoded as SYS_COH in PTEs and CE/esched methods.
     UVM_APERTURE_SYS,
 
-    // On platforms that support the GPU coherently caching system memory,
-    // SYS_NON_COHERENT prevents other clients from snooping the GPU L2 cache.
-    // This allows noncoherent caching of system memory by GPUs on these
-    // platforms. UVM does not use SYS_NON_COHERENT for its internal mappings,
-    // however it may be used by UvmMapExternalAllocation() for external
-    // mappings. On fully coherent platforms, SYS_NON_COHERENT will be used in
-    // the following cases:
-    //
-    // +----------------------------------------------------------+------------+-------------+
-    // | RM Allocation Settings / UvmMapExternalAllocation() Flag |  Default   | ForceCached |
-    // +----------------------------------------------------------+------------+-------------+
-    // | GPU_CACHE_SNOOP_DISABLE + GPU CACHED                     | SYS_NONCOH | SYS_NONCOH  |
-    // | GPU_CACHE_SNOOPABLE_DEFER_TO_MAP + GPU CACHED            | SYS_NONCOH | SYS_NONCOH  |
-    // | GPU_CACHE_SNOOP_DISABLE + GPU UNCACHED                   | -          | SYS_NONCOH  |
-    // | GPU_CACHE_SNOOPABLE_DEFER_TO_MAP + GPU UNCACHED          | -          | SYS_NONCOH  |
-    // +----------------------------------------------------------+------------+-------------+
-    //
-    // The implementation of UvmMapExternalAllocation() relies on RM to
-    // actually generate PTEs (see nvUvmInterfaceGetExternalAllocPtes()) which
-    // means that UVM does not create these SYS_NON_COHERENT entries itself.
-    //
-    // However, in the kernel_driver_get_rm_ptes test, UVM creates
-    // SYS_NON_COHERENT PTEs to verify that RM is using the expected aperture on
-    // fully coherent platforms. These test PTEs are never actually used for
-    // translation.
-    //
-    // SYS_NON_COHERENT aperture is never used to denote a location and its use
-    // is more limited than the SYS aperture above.
+    // SYS_NON_COHERENT aperture is currently only used when we must prevent
+    // PCIe atomics from being issued to BAR1 P2P addresses. It's only used to
+    // control the use of atomics with no other impact on the coherence model
+    // SYS_NON_COHERENT aperture is never used to denote a location and its
+    // use is more limited that the SYS aperture above.
     UVM_APERTURE_SYS_NON_COHERENT,
 
     // VID aperture is used for memory accesses in GPU's local vidmem.
@@ -92,6 +69,11 @@ typedef enum
 } uvm_aperture_t;
 
 const char *uvm_aperture_string(uvm_aperture_t aperture);
+
+static bool uvm_aperture_is_sys(uvm_aperture_t aperture)
+{
+    return (aperture == UVM_APERTURE_SYS) || (aperture == UVM_APERTURE_SYS_NON_COHERENT);
+}
 
 static bool uvm_aperture_is_peer(uvm_aperture_t aperture)
 {

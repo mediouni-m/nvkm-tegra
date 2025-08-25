@@ -40,7 +40,7 @@
  * FINN compiler version
  */
 #define FINN_VERSION_MAJOR 1
-#define FINN_VERSION_MINOR 22
+#define FINN_VERSION_MINOR 23
 #define FINN_VERSION_PATCH 0
 
 typedef struct FINN_RM_API

@@ -1211,6 +1211,12 @@ static libosLogMetadata *_getLoggingMetadata(LIBOS_LOG_DECODE *logDecode, LIBOS_
         *taskId = LIBOS_LOG_TASK_UNKNOWN;
     }
 
+    if (metadataVA < pLogLocal->loggingBaseAddress ||
+        metadataVA >= pLogLocal->loggingBaseAddress + pLogLocal->loggingSize)
+    {
+        return NULL;
+    }
+
     pMetadata = (libosLogMetadata *) LibosElfMapVirtual(&pLogLocal->elfImage, metadataVA, sizeof(libosLogMetadata));
     if (pMetadata == NULL)
         return NULL;
@@ -2266,13 +2272,11 @@ void libosLogAddLog(LIBOS_LOG_DECODE *logDecode, void *buffer, NvU64 bufferSize,
 static NvBool _checkIsElfContainer(LibosElfImage *image)
 {
     // Container ELF will contain a section denoting that it is a container!
-    if (LibosElfFindSectionByName(image, ".fwIsContainerElf") == NULL)
-        return NV_FALSE;
-
-    return NV_TRUE;
+    LibosElfSectionHeaderPtr shdr = LibosElfFindSectionByName(image, ".fwIsContainerElf");
+    return shdr.raw != NULL;
 }
 
-static void _libosLogInitLogBuffer(LIBOS_LOG_DECODE_LOG *pLog, LibosElf64Header *elf, NvU64 elfSize)
+static void _libosLogInitLogBuffer(LIBOS_LOG_DECODE_LOG *pLog, void *elf, NvU64 elfSize)
 {
     pLog->elf = elf;
 
@@ -2280,9 +2284,28 @@ static void _libosLogInitLogBuffer(LIBOS_LOG_DECODE_LOG *pLog, LibosElf64Header 
     {
         LibosElfImageConstruct(&pLog->elfImage, elf, elfSize);
         LibosDebugResolverConstruct(&pLog->resolver, &pLog->elfImage);
-        LibosElf64SectionHeader *shdr = LibosElfFindSectionByName(&pLog->elfImage, ".logging");
-        if (shdr != NULL)
-            pLog->loggingBaseAddress = shdr->addr;
+
+        // Prioritize .logging_metadata first for clients that don't merge their sections
+        LibosElfSectionHeaderPtr shdr = LibosElfFindSectionByName(&pLog->elfImage, ".logging_metadata");
+
+        if (shdr.raw == NULL)
+        {
+            shdr = LibosElfFindSectionByName(&pLog->elfImage, ".logging");
+        }
+
+        if (shdr.raw != NULL)
+        {
+            if (LibosElfGetClass(&pLog->elfImage) == ELFCLASS32)
+            {
+                pLog->loggingBaseAddress = shdr.shdr32->addr;
+                pLog->loggingSize = shdr.shdr32->size;
+            }
+            else
+            {
+                pLog->loggingBaseAddress = shdr.shdr64->addr;
+                pLog->loggingSize = shdr.shdr64->size;
+            }
+        }
     }
 }
 
@@ -2294,18 +2317,17 @@ static void libosLogInitLogBuffer(LIBOS_LOG_DECODE_LOG *pLog, LibosElfImage *pIm
     if (pElfSectionName)
         portStringCopy(pLog->elfSectionName, sizeof(pLog->elfSectionName), pElfSectionName, sizeof(pLog->elfSectionName));
 
-    LibosElf64SectionHeader *sectionHdr;
-    NvU8 *sectionData = NULL, *sectionDataEnd;
-    NvU64 sectionSize = 0;
+    LibosElfSectionHeaderPtr sectionHdr;
+    NvU8 *sectionData = NULL, *sectionDataEnd = NULL;
+    sectionHdr.raw = NULL;
 
     // Initialize each log buffer with its own task's logging ELF
     sectionHdr = LibosElfFindSectionByName(pImage, (const char *) pLog->elfSectionName);
-    if (sectionHdr != NULL)
+    if (sectionHdr.raw != NULL)
     {
         LibosElfMapSection(pImage, sectionHdr, &sectionData, &sectionDataEnd);
-        sectionSize = sectionHdr->size;
+        _libosLogInitLogBuffer(pLog, sectionData, sectionDataEnd - sectionData);
     }
-    _libosLogInitLogBuffer(pLog, (LibosElf64Header *) sectionData, sectionSize);
 }
 
 /**
@@ -2319,7 +2341,7 @@ static void libosLogInitLogBuffer(LIBOS_LOG_DECODE_LOG *pLog, LibosElfImage *pIm
  * buffer without proper task prefix. So we need resolvers initialized by this function
  *
  */
-void libosLogInitGspMergedLogResolver(LIBOS_LOG_DECODE *logDecode, LibosElf64Header *elf, NvU64 elfSize, NvU32 gpuArch, NvU32 gpuImpl)
+void libosLogInitGspMergedLogResolver(LIBOS_LOG_DECODE *logDecode, void *elf, NvU64 elfSize, NvU32 gpuArch, NvU32 gpuImpl)
 {
     NvU32 numTaskLogInfos = 0;
     const nv_firmware_task_log_info_t *pTaskLogInfos = nv_firmware_get_task_log_infos(&numTaskLogInfos);
@@ -2346,7 +2368,7 @@ void libosLogInitGspMergedLogResolver(LIBOS_LOG_DECODE *logDecode, LibosElf64Hea
     }
 }
 
-void libosLogInit(LIBOS_LOG_DECODE *logDecode, LibosElf64Header *elf, NvU64 elfSize)
+void libosLogInit(LIBOS_LOG_DECODE *logDecode, void *elf, NvU64 elfSize)
 {
     NvU64 scratchBufferSize = 0;
     NvU64 i;
@@ -2421,7 +2443,7 @@ void libosLogInit(LIBOS_LOG_DECODE *logDecode, LibosElf64Header *elf, NvU64 elfS
 }
 
 void libosLogInitEx(
-    LIBOS_LOG_DECODE *logDecode, LibosElf64Header *elf, NvBool bSynchronousBuffer,
+    LIBOS_LOG_DECODE *logDecode, void *elf, NvBool bSynchronousBuffer,
     NvBool bPtrSymbolResolve, NvBool bDecodeStrShdr, NvU64 elfSize)
 {
     // Set extended config

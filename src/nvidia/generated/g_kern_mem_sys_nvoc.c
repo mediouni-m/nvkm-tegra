@@ -204,7 +204,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__KernelMemorySystem =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_kmemsysDestruct(KernelMemorySystem*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_KernelMemorySystem(KernelMemorySystem *pThis) {
     __nvoc_kmemsysDestruct(pThis);

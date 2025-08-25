@@ -99,9 +99,6 @@ struct KernelMc {
     NV_STATUS (*__kmcPrepareForXVEReset__)(struct OBJGPU *, struct KernelMc * /*this*/);  // halified (2 hals) body
     NV_STATUS (*__kmcGetMcBar0MapInfo__)(struct OBJGPU *, struct KernelMc * /*this*/, NvU64 *, NvU32 *);  // halified (2 hals) body
 
-    // 1 PDB property
-//  NvBool PDB_PROP_KMC_IS_MISSING inherited from OBJENGSTATE
-
     // Data members
     LATENCY_TIMER_CONTROL LatencyTimerControl;
 };
@@ -158,7 +155,6 @@ extern const struct NVOC_CLASS_DEF __nvoc_class_def_KernelMc;
 #define PDB_PROP_KMC_IS_MISSING_BASE_CAST __nvoc_base_OBJENGSTATE.
 #define PDB_PROP_KMC_IS_MISSING_BASE_NAME PDB_PROP_ENGSTATE_IS_MISSING
 
-
 NV_STATUS __nvoc_objCreateDynamic_KernelMc(KernelMc**, Dynamic*, NvU32, va_list);
 
 NV_STATUS __nvoc_objCreate_KernelMc(KernelMc**, Dynamic*, NvU32);
@@ -166,9 +162,7 @@ NV_STATUS __nvoc_objCreate_KernelMc(KernelMc**, Dynamic*, NvU32);
     __nvoc_objCreate_KernelMc((ppNewObj), staticCast((pParent), Dynamic), (createFlags))
 
 
-// Wrapper macros for implementation functions
-
-// Wrapper macros for halified functions
+// Wrapper macros
 #define kmcStateInitLocked_FNPTR(pKernelMc) pKernelMc->__nvoc_metadata_ptr->vtable.__kmcStateInitLocked__
 #define kmcStateInitLocked(pGpu, pKernelMc) kmcStateInitLocked_DISPATCH(pGpu, pKernelMc)
 #define kmcStateLoad_FNPTR(pKernelMc) pKernelMc->__nvoc_metadata_ptr->vtable.__kmcStateLoad__

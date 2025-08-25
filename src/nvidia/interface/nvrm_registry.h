@@ -31,6 +31,46 @@
 
 #include "nvtypes.h"
 
+#define NV_REG_STR_PCIPOWERCONTROL_MAX_LENGTH                                34
+#define NV_REG_STR_PCIPOWERCONTROL_CHIPSET_LENGTH                            34
+#define NV_REG_STR_PCIPOWERCONTROL_CHIPSET_GPU_LENGTH                        51
+#define NV_REG_STR_ENABLE_PCIPOWERCONTROL_WITH_SUFFIX                        "PCIEPowerControl_"
+#define NV_REG_STR_ENABLE_PCIPOWERCONTROL_WITHOUT_SUFFIX                     "PCIEPowerControl"
+
+#define NVPCIE_POWER_CONTROL_REGKEY_ENABLE                      0:0
+#define NVPCIE_POWER_CONTROL_REGKEY_ENABLE_FALSE                (0x00000000)
+#define NVPCIE_POWER_CONTROL_REGKEY_ENABLE_TRUE                 (0x00000001)
+#define NVPCIE_POWER_CONTROL_REGKEY_OVERRIDE_RM                 1:1
+#define NVPCIE_POWER_CONTROL_REGKEY_OVERRIDE_RM_FALSE           (0x00000000)
+#define NVPCIE_POWER_CONTROL_REGKEY_OVERRIDE_RM_TRUE            (0x00000001)
+#define NVPCIE_POWER_CONTROL_REGKEY_OVERRIDE_PLATFORM           2:2
+#define NVPCIE_POWER_CONTROL_REGKEY_OVERRIDE_PLATFORM_FALSE     (0x00000000)
+#define NVPCIE_POWER_CONTROL_REGKEY_OVERRIDE_PLATFORM_TRUE      (0x00000001)
+#define NVPCIE_POWER_CONTROL_REGKEY_TURNON_COREPOWER            3:3
+#define NVPCIE_POWER_CONTROL_REGKEY_TURNON_COREPOWER_FALSE      (0x00000000)
+#define NVPCIE_POWER_CONTROL_REGKEY_TURNON_COREPOWER_TRUE       (0x00000001)
+#define NVPCIE_POWER_CONTROL_REGKEY_ASPM_ENABLE                 5:4
+#define NVPCIE_POWER_CONTROL_REGKEY_ASPM_ENABLE_FALSE           (0x00000000)
+#define NVPCIE_POWER_CONTROL_REGKEY_ASPM_ENABLE_L0S             (0x00000001)
+#define NVPCIE_POWER_CONTROL_REGKEY_ASPM_ENABLE_L1              (0x00000002)
+#define NVPCIE_POWER_CONTROL_REGKEY_ASPM_ENABLE_ALL             (0x00000003)
+
+#define NVPCIE_POWER_CONTROL_REGKEY_NOT_IN_REGISTRY             31:31
+#define NVPCIE_POWER_CONTROL_REGKEY_NOT_IN_REGISTRY_FALSE       (0x00000000)
+#define NVPCIE_POWER_CONTROL_REGKEY_NOT_IN_REGISTRY_TRUE        (0x00000000)
+
+// Type BINARY
+// SBIOS hash key for ASPM enablement on DT
+// This has no effect if added in OS registry hive or via MODS
+// Encoding:
+//     Binary Structure:         Description
+//     0:0                   Set to 1 to enable L0s
+//     1:1                   Set to 1 to enable L1
+//     7:2                   Reserved
+#define NV_REG_STR_RM_SBIOS_ENABLE_ASPM_DT                  "RMSbiosEnableASPMDT"
+#define NV_REG_STR_RM_SBIOS_ENABLE_ASPM_DT_L0S              0:0
+#define NV_REG_STR_RM_SBIOS_ENABLE_ASPM_DT_L1               1:1
+
 //
 // Some shared defines with nvReg.h
 //
@@ -74,13 +114,13 @@
 #define NV_REG_STR_RM_BUG5203024_OVERRIDE_TIMEOUT_FLAGS_SET_RM_DEFAULT_TIMEOUT    31:31
 // Same effect as setting "RmWatchDogTimeOut" to VALUE_MS (converted to seconds)
 #define NV_REG_STR_RM_BUG5203024_OVERRIDE_TIMEOUT_FLAGS_SET_RC_WATCHDOG_TIMEOUT   30:30
-// Same effect as setting "RmEngineContextSwitchTimeout" to VALUE_MS (converted to usec)
+// Same effect as setting "RmEngineContextSwitchTimeoutUs" to VALUE_MS (converted to usec)
 #define NV_REG_STR_RM_BUG5203024_OVERRIDE_TIMEOUT_FLAGS_SET_CTXSW_TIMEOUT         29:29
 // Currently has no effect
 #define NV_REG_STR_RM_BUG5203024_OVERRIDE_TIMEOUT_FLAGS_SET_VIDENG_TIMEOUT        28:28
 // Currently has no effect
 #define NV_REG_STR_RM_BUG5203024_OVERRIDE_TIMEOUT_FLAGS_SET_PMU_INTERNAL_TIMEOUT  27:27
-// Currently has no effect
+// Disables FECS watchdog (timeout value is ignored)
 #define NV_REG_STR_RM_BUG5203024_OVERRIDE_TIMEOUT_FLAGS_SET_FECS_WATCHDOG_TIMEOUT 26:26
 
 
@@ -1168,6 +1208,14 @@
 #define NV_REG_STR_RM_LPWR_C2C_STATE_CL4_ENABLE     1
 #define NV_REG_STR_RM_LPWR_C2C_STATE_CL4_DEFAULT    NV_REG_STR_RM_LPWR_C2C_STATE_CL4_DISABLE
 
+#define NV_REG_STR_RM_N1X_GPU_PPS_OVERRIDE               "N1xGpuPpsOverride"
+#define NV_REG_STR_RM_LPWR_C2C_PPS_OVERRIDE          "RmLpwrC2cPpsOverride"
+#define NV_REG_STR_RM_LPWR_C2C_PPS_OVERRIDE_SUPPORT             0:0
+#define NV_REG_STR_RM_LPWR_C2C_PPS_OVERRIDE_SUPPORT_ENABLE      1
+#define NV_REG_STR_RM_LPWR_C2C_PPS_OVERRIDE_SUPPORT_DISABLE     0
+#define NV_REG_STR_RM_LPWR_C2C_PPS_OVERRIDE_CL3_PPSINDEX        7:1
+#define NV_REG_STR_RM_LPWR_C2C_PPS_OVERRIDE_CL4_PPSINDEX        15:8
+
 //
 // Type DWORD:
 // This regkey overrides C2C CL3/CL4 idle thresholds set by vbios.
@@ -1415,6 +1463,33 @@
 #define NV_REG_PROCESS_NONSTALL_INTR_IN_LOCKLESS_ISR_DISABLE      0x00000000
 #define NV_REG_PROCESS_NONSTALL_INTR_IN_LOCKLESS_ISR_ENABLE       0x00000001
 
+
+//
+// Type: DWORD
+// Sets the Initial runlist Context switch timeout value in base 2 microseconds
+// (1024 nanosecond timer ticks).
+// Default: 0x003fffff base2 usec ~ 4.3 seconds
+//
+// The lower 31 bits have these limits
+// Min: 0x00000002
+// Max: 0x7fffffff
+// A value of 0 means CTXSW timeout is disabled entirely.
+//
+// It is possible for a privileged client to change this value for all engines
+// using a ctrl call.
+//
+// If MSB (bit 31) is set, then the timeout value set will be "locked" and the
+// ctrl call to change it will fail.
+//
+#define NV_REG_STR_RM_CTXSW_TIMEOUT                         "RmEngineContextSwitchTimeoutUs"
+#define NV_REG_STR_RM_CTXSW_TIMEOUT_DEFAULT                 0x003fffff
+#define NV_REG_STR_RM_CTXSW_TIMEOUT_TIME                    30:0
+#define NV_REG_STR_RM_CTXSW_TIMEOUT_TIME_DISABLE            0x00000000
+#define NV_REG_STR_RM_CTXSW_TIMEOUT_LOCK                    31:31
+#define NV_REG_STR_RM_CTXSW_TIMEOUT_LOCK_FALSE              0x0
+#define NV_REG_STR_RM_CTXSW_TIMEOUT_LOCK_TRUE               0x1
+
+
 #define NV_REG_STR_RM_ROBUST_CHANNELS                       "RmRobustChannels"
 #define NV_REG_STR_RM_ROBUST_CHANNELS_ENABLE                 0x00000001
 #define NV_REG_STR_RM_ROBUST_CHANNELS_DISABLE                0x00000000
@@ -1426,14 +1501,14 @@
 #define NV_REG_STR_RM_RC_WATCHDOG_DEFAULT                   NV_REG_STR_RM_RC_WATCHDOG_ENABLE
 
 #define NV_REG_STR_RM_WATCHDOG_TIMEOUT                      "RmWatchDogTimeOut"
-#define NV_REG_STR_RM_WATCHDOG_TIMEOUT_LOW                   0x00000007
-#define NV_REG_STR_RM_WATCHDOG_TIMEOUT_HI                    0x0000000C
-#define NV_REG_STR_RM_WATCHDOG_TIMEOUT_DEFAULT               NV_REG_STR_RM_WATCHDOG_TIMEOUT_LOW
+#define NV_REG_STR_RM_WATCHDOG_TIMEOUT_LOW                  5
+#define NV_REG_STR_RM_WATCHDOG_TIMEOUT_HI                   60
+#define NV_REG_STR_RM_WATCHDOG_TIMEOUT_DEFAULT              7
 
-#define NV_REG_STR_RM_WATCHDOG_INTERVAL                      "RmWatchDogInterval"
-#define NV_REG_STR_RM_WATCHDOG_INTERVAL_LOW                   0x00000007
-#define NV_REG_STR_RM_WATCHDOG_INTERVAL_HI                    0x0000000C
-#define NV_REG_STR_RM_WATCHDOG_INTERVAL_DEFAULT               NV_REG_STR_RM_WATCHDOG_INTERVAL_LOW
+#define NV_REG_STR_RM_WATCHDOG_INTERVAL                     "RmWatchDogInterval"
+#define NV_REG_STR_RM_WATCHDOG_INTERVAL_LOW                 5
+#define NV_REG_STR_RM_WATCHDOG_INTERVAL_HI                  30
+#define NV_REG_STR_RM_WATCHDOG_INTERVAL_DEFAULT             7
 
 // Enable/Disable watchcat in GSP-RM partition
 // Default is Enabled
@@ -2648,12 +2723,36 @@
 
 //
 // Type: Dword
-// This regkey is used to enable Nvlink Encryption. By default it is disabled
+// This regkey is used to enable/disable Nvlink Encryption
 //
 #define NV_REG_STR_RM_NVLINK_ENCRYPTION                   "RmNvlinkEncryption"
 #define NV_REG_STR_RM_NVLINK_ENCRYPTION_MODE              0:0
 #define NV_REG_STR_RM_NVLINK_ENCRYPTION_MODE_DEFAULT      0x00000000
 #define NV_REG_STR_RM_NVLINK_ENCRYPTION_MODE_ENABLE       0x00000001
+#define NV_REG_STR_RM_NVLINK_ENCRYPTION_MODE_DISABLE      0x00000000
+
+//
+// Type: Dword
+// This regkey is used to control the NVLE key refresh settings.
+// Note: Irrespective of this regkey setting, NVLE key refresh will be disabled
+//       when Nvlink encryption is disabled. When Nvlink encryption is enabled,
+//       this regkey will take effect.
+// BIT 31:31 - Controls whether NVLE key refresh is enabled or disabled.
+//             Default setting is disabled for now.
+// BIT 30:0  - Sets the NVLE key refresh interval (in seconds). Input should be
+//             between NV_REG_STR_RM_NVLINK_NVLE_KEY_REFRESH_INTERVAL_MIN and
+//             NV_REG_STR_RM_NVLINK_NVLE_KEY_REFRESH_INTERVAL_MAX.
+// .           Default NVLE key refresh interval is 1 hour.
+//
+#define NV_REG_STR_RM_NVLINK_NVLE_KEY_REFRESH                   "RmNvlinkNvleKeyRefresh"
+#define NV_REG_STR_RM_NVLINK_NVLE_KEY_REFRESH_ENABLE            31:31
+#define NV_REG_STR_RM_NVLINK_NVLE_KEY_REFRESH_ENABLE_DEFAULT    0x00000000
+#define NV_REG_STR_RM_NVLINK_NVLE_KEY_REFRESH_ENABLE_YES        0x00000001
+#define NV_REG_STR_RM_NVLINK_NVLE_KEY_REFRESH_ENABLE_NO         0x00000000
+#define NV_REG_STR_RM_NVLINK_NVLE_KEY_REFRESH_INTERVAL          30:0
+#define NV_REG_STR_RM_NVLINK_NVLE_KEY_REFRESH_INTERVAL_DEFAULT  0x00000E10
+#define NV_REG_STR_RM_NVLINK_NVLE_KEY_REFRESH_INTERVAL_MIN      0x0000003C
+#define NV_REG_STR_RM_NVLINK_NVLE_KEY_REFRESH_INTERVAL_MAX      0x00000E10
 
 //
 // Type: Dword
@@ -2820,16 +2919,17 @@
 #define NV_REG_STR_RM_DEVINIT_BY_SECURE_BOOT_ENABLE              1
 #define NV_REG_STR_RM_DEVINIT_BY_SECURE_BOOT_DISABLE             0
 
-// Type DWORD
-// If set, RM will Align the circular buffer size up to 64k
-#define NV_REG_STR_RM_64K_BUG_5123775_WAR                         "RM64kBug5123775War"
-
 // Type DWORD (Boolean)
-// Enable the extended buffer for HWPM PMA channel.
+// Enable the iGPU DState HFRP command
 #define NV_REG_STR_RM_ENABLE_DSTATE_HFRP                          "RmEnableDStateHfrp"
 #define NV_REG_STR_RM_ENABLE_DSTATE_HFRP_TRUE                     (0x00000001)
 #define NV_REG_STR_RM_ENABLE_DSTATE_HFRP_FALSE                    (0x00000000)
 
+// Type DWORD (Boolean)
+// Enable the iGPU HDA DState HFRP command
+#define NV_REG_STR_RM_ENABLE_HDA_DSTATE_HFRP                      "RmEnableHdaDStateHfrp"
+#define NV_REG_STR_RM_ENABLE_HDA_DSTATE_HFRP_TRUE                 (0x00000001)
+#define NV_REG_STR_RM_ENABLE_HDA_DSTATE_HFRP_FALSE                (0x00000000)
 //
 // TYPE DWORD
 // Regkey to override Non-PASID ATS support
@@ -2851,6 +2951,13 @@
 #define NV_REG_STR_RM_ALLOW_UNKNOWN_4PART_IDS_ENABLE            0x00000001
 #define NV_REG_STR_RM_ALLOW_UNKNOWN_4PART_IDS_DISABLE           0x00000000
 #define NV_REG_STR_RM_ALLOW_UNKNOWN_4PART_IDS_DEFAULT           NV_REG_STR_RM_ALLOW_UNKNOWN_4PART_IDS_DISABLE
+
+//
+// Type: DWORD
+// Timeout(in microseconds) value for the reset FSM state transitions between ASSERT -> ASSERTED and DEASSERT -> DEASSERTED
+// This is for presilicon test only.
+//
+#define NV_REG_STR_RM_RESET_FSM_STATE_TRANSITION_TIMEOUT_US     "RmResetFsmStateTimeoutUs"
 
 //
 // Type DWORD

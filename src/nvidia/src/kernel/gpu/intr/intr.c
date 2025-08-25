@@ -1378,36 +1378,45 @@ void intrProcessDPCQueue_IMPL
  * @param[in]  pGpu         OBJGPU pointer
  * @param[in]  pIntr        Intr pointer
  */
-void
-intrReenableIntrMask_IMPL
+static void
+_intrReenableIntrMask
 (
     OBJGPU            *pGpu,
     Intr              *pIntr
 )
 {
+    KernelDisplay *pKernelDisplay = GPU_GET_KERNEL_DISPLAY(pGpu);
+
     if (pIntr->getProperty(pIntr, PDB_PROP_INTR_USE_INTR_MASK_FOR_LOCKING))
     {
-        // Same code as locks.c
-        NvU64 oldIrql;
-        NvU32 intrMaskFlags;
-
-        oldIrql = rmIntrMaskLockAcquire(pGpu);
-
-        intrMaskFlags = intrGetIntrMaskFlags(pIntr);
-        intrMaskFlags &= ~INTR_MASK_FLAGS_ISR_SKIP_MASK_UPDATE;
-        intrSetIntrMaskFlags(pIntr, intrMaskFlags);
-
-        // Allow some intrs to come in.
-        if (pIntr->getProperty(pIntr, PDB_PROP_INTR_USE_TOP_EN_FOR_VBLANK_HANDLING))
+        //
+        // If separate latency line is present, it will always be enabled,
+        // so no need to re-enable.
+        //
+        if ((pKernelDisplay != NULL) && !pKernelDisplay->getProperty(pKernelDisplay, PDB_PROP_KDISP_HAS_SEPARATE_LOW_LATENCY_LINE))
         {
-            intrSetDisplayInterruptEnable_HAL(pGpu, pIntr, NV_TRUE,  NULL /* threadstate */);
+            // Same code as locks.c
+            NvU64 oldIrql;
+            NvU32 intrMaskFlags;
+
+            oldIrql = rmIntrMaskLockAcquire(pGpu);
+
+            intrMaskFlags = intrGetIntrMaskFlags(pIntr);
+            intrMaskFlags &= ~INTR_MASK_FLAGS_ISR_SKIP_MASK_UPDATE;
+            intrSetIntrMaskFlags(pIntr, intrMaskFlags);
+
+            // Allow some intrs to come in.
+            if (pIntr->getProperty(pIntr, PDB_PROP_INTR_USE_TOP_EN_FOR_VBLANK_HANDLING))
+            {
+                intrSetDisplayInterruptEnable_HAL(pGpu, pIntr, NV_TRUE,  NULL /* threadstate */);
+            }
+
+            // Set the bits in NV_PMC_INTR_EN
+            intrSetIntrMask_HAL(pGpu, pIntr, &pIntr->intrMask.engMaskUnblocked, NULL /* threadstate */);
+            intrSetIntrEnInHw_HAL(pGpu, pIntr, intrGetIntrEn(pIntr), NULL /* threadstate */);
+
+            rmIntrMaskLockRelease(pGpu, oldIrql);
         }
-
-        // Set the bits in NV_PMC_INTR_EN
-        intrSetIntrMask_HAL(pGpu, pIntr, &pIntr->intrMask.engMaskUnblocked, NULL /* threadstate */);
-        intrSetIntrEnInHw_HAL(pGpu, pIntr, intrGetIntrEn(pIntr), NULL /* threadstate */);
-
-        rmIntrMaskLockRelease(pGpu, oldIrql);
     }
 }
 
@@ -1523,9 +1532,9 @@ _intrServiceStallExactList
         vgpuService(pGpu);
     }
 
-    if (bitVectorTest(pEngines, MC_ENGINE_IDX_DISP) || bitVectorTest(pEngines, MC_ENGINE_IDX_DISP_LOW))
+    if (bitVectorTest(pEngines, MC_ENGINE_IDX_DISP))
     {
-        intrReenableIntrMask(pGpu, pIntr);
+        _intrReenableIntrMask(pGpu, pIntr);
     }
 
     if (bIntrStuck)

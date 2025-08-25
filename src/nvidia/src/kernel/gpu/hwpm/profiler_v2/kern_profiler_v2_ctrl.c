@@ -563,7 +563,6 @@ _profilerBaseCtrlCmdPmaStreamUpdateGetPutVgpuGuest
     if (pParams->bUpdateAvailableBytes)
     {
         *pMemBytesAddr = NVB0CC_AVAILABLE_BYTES_DEFAULT_VALUE;
-        pParams->bytesAvailable = NVB0CC_AVAILABLE_BYTES_DEFAULT_VALUE;
     }
 
     status = _issueRpcToHost(pGpu);
@@ -580,9 +579,7 @@ _profilerBaseCtrlCmdPmaStreamUpdateGetPutVgpuGuest
         threadStateResetTimeout(pGpu);
         gpuSetTimeout(pGpu, GPU_TIMEOUT_DEFAULT, &timeout, 0);
 
-        // Available Bytes for non-resident context is updated through pParams->bytesAvailable from the host
-        while (*pMemBytesAddr == NVB0CC_AVAILABLE_BYTES_DEFAULT_VALUE &&
-               pParams->bytesAvailable == NVB0CC_AVAILABLE_BYTES_DEFAULT_VALUE)
+        while (*pMemBytesAddr == NVB0CC_AVAILABLE_BYTES_DEFAULT_VALUE)
         {
             if (status == NV_ERR_TIMEOUT)
             {
@@ -593,15 +590,7 @@ _profilerBaseCtrlCmdPmaStreamUpdateGetPutVgpuGuest
             status = gpuCheckTimeout(pGpu, &timeout);
         }
 
-        if (*pMemBytesAddr != NVB0CC_AVAILABLE_BYTES_DEFAULT_VALUE)
-            pParams->bytesAvailable = *pMemBytesAddr;
-
-        // pMemBytesAddr is not going to be updated from the host in case of
-        // non-resedent context and profilerBaseQuiesceStreamout relies on
-        // pMemBytesAddr to check if the previous pma stream is complete hence
-        // updating pMemBytesAddr also.
-        if (pParams->bytesAvailable != NVB0CC_AVAILABLE_BYTES_DEFAULT_VALUE)
-            *pMemBytesAddr = pParams->bytesAvailable;
+        pParams->bytesAvailable = *pMemBytesAddr;
 
         NV_PRINTF(LEVEL_INFO, "status=0x%08x, *MEM_BYTES_ADDR=0x%08x.\n", status, *pMemBytesAddr);
     }

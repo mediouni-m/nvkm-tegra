@@ -330,7 +330,8 @@ serverResLock_Prologue
     RsServer *pServer,
     LOCK_ACCESS_TYPE access,
     RS_LOCK_INFO *pLockInfo,
-    NvU32 *pReleaseFlags
+    NvU32 *pReleaseFlags,
+    NvU32 gpuMask
 )
 {
     NV_STATUS status = NV_OK;
@@ -373,12 +374,10 @@ serverResLock_Prologue
 
     if (pLockInfo->flags & RM_LOCK_FLAGS_GPU_GROUP_LOCK)
     {
-        RsResourceRef     *pParentRef;
-        GpuResource       *pGpuResource;
-        NvU32 gpuMask;
-        (void)gpuMask;
+        RsResourceRef *pParentRef   = pLockInfo->pContextRef;
+        GpuResource   *pGpuResource = NULL;
+        NvU32          gpuGroupMask = 0;
 
-        pParentRef = pLockInfo->pContextRef;
         if (pParentRef == NULL)
         {
             NV_ASSERT(0);
@@ -418,7 +417,7 @@ serverResLock_Prologue
 
         if (pLockInfo->state & RM_LOCK_STATES_GPU_GROUP_LOCK_ACQUIRED)
         {
-            if (rmGpuGroupLockIsOwner(pParentGpu->gpuInstance, GPU_LOCK_GRP_DEVICE, &gpuMask))
+            if (rmGpuGroupLockIsOwner(pParentGpu->gpuInstance, GPU_LOCK_GRP_DEVICE, &gpuGroupMask))
             {
                 goto done;
             }
@@ -430,7 +429,7 @@ serverResLock_Prologue
             }
         }
 
-        if (rmGpuGroupLockIsOwner(pParentGpu->gpuInstance, GPU_LOCK_GRP_DEVICE, &gpuMask))
+        if (rmGpuGroupLockIsOwner(pParentGpu->gpuInstance, GPU_LOCK_GRP_DEVICE, &gpuGroupMask))
         {
             if (!(pLockInfo->state & RM_LOCK_STATES_ALLOW_RECURSIVE_LOCKS))
             {
@@ -445,7 +444,7 @@ serverResLock_Prologue
             // Lock the parent GPU and if specified any GPUs that resource
             // may backreference via mappings.
             //
-            pLockInfo->gpuMask = gpumgrGetGpuMask(pParentGpu) |
+            pLockInfo->gpuMask = gpuMask | gpumgrGetGpuMask(pParentGpu) |
                                  _resGetBackRefGpusMask(pLockInfo->pResRefToBackRef);
 
             status = rmGpuGroupLockAcquire(0,
@@ -784,7 +783,7 @@ serverAllocResourceUnderLock
         }
     }
 
-    status = serverResLock_Prologue(&g_resServ, resLockAccess, pLockInfo, &releaseFlags);
+    status = serverResLock_Prologue(&g_resServ, resLockAccess, pLockInfo, &releaseFlags, 0);
     if (status != NV_OK)
         goto done;
 
@@ -1384,12 +1383,8 @@ resservResourceFactory
         !RMCFG_FEATURE_PLATFORM_MODS &&
         !gpuIsClassSupported(pGpu, pParams->externalClassId))
     {
-        if (!IsGM107(pGpu) || // Allow unsupported classes on GM107 on VGPU: bug 5354490 WAR
-            !hypervisorIsVgxHyper())
-        {
-            NV_PRINTF(LEVEL_INFO, "Skipping unsupported class 0x%x\n", pParams->externalClassId);
-            return NV_ERR_NOT_SUPPORTED;
-        }
+        NV_PRINTF(LEVEL_INFO, "Skipping unsupported class 0x%x\n", pParams->externalClassId);
+        return NV_ERR_NOT_SUPPORTED;
     }
 
     status = objCreateDynamicWithFlags(&pDynamic,

@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright (c) 1993-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright (c) 1993-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: MIT
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -53,6 +53,12 @@ memmgrSavePowerMgmtState_KERNEL
     if (pGpu->getProperty(pGpu, PDB_PROP_GPU_ZERO_FB) ||
         pGpu->getProperty(pGpu, PDB_PROP_GPU_BROKEN_FB))
     {
+        if (pGpu->getProperty(pGpu, PDB_PROP_GPU_SC7_SUPPORTED) &&
+            IS_GSP_CLIENT(pGpu))
+        {
+            NV_PRINTF(LEVEL_INFO, "Init SC7 SR\n");
+            return (memmgrSc7SrInitGsp_HAL(pGpu, pMemoryManager));
+        }
         return NV_OK;
     }
 
@@ -337,8 +343,7 @@ _memmgrAllocFbsrReservedRanges
                          pWprMeta->vgaWorkspaceSize;                                              // VGA Workspace
 
             // Check if CBC region needs to be saved
-            if (GPU_GET_KERNEL_MEMORY_SYSTEM(pGpu)->bPreserveComptagBackingStoreOnSuspend ||
-                pGpu->getProperty(pGpu, PDB_PROP_GPU_RTD3_GCOFF_SUPPORTED))
+            if (GPU_GET_KERNEL_MEMORY_SYSTEM(pGpu)->bPreserveComptagBackingStoreOnSuspend)
             {
                 NV0080_CTRL_FB_GET_COMPBIT_STORE_INFO_PARAMS compbitStoreInfoParams;
                 RM_API *pRmApi = GPU_GET_PHYSICAL_RMAPI(pGpu);

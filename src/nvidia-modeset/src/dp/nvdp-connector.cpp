@@ -1248,25 +1248,3 @@ void nvDPSetLinkHandoff(NVDPLibConnectorPtr pDpLibConnector, NvBool enable)
         pDpLibConnector->connector->releaseLinkHandsOff();
     }
 }
-
-NvBool nvDPIsFECForceEnabled(NVConnectorEvoPtr pConnectorEvo)
-{
-    NVDPLibConnectorPtr pDpLibConnector = pConnectorEvo->pDpLibConnector;
-    DisplayPort::LinkConfiguration linkConfig =
-        pDpLibConnector->connector->getActiveLinkConfig();
-
-    return linkConfig.bEnableFEC;
-}
-
-NvBool nvDPForceEnableFEC(NVConnectorEvoPtr pConnectorEvo, NvBool enable)
-{
-    NVDPLibConnectorPtr pDpLibConnector = pConnectorEvo->pDpLibConnector;
-    DisplayPort::LinkConfiguration linkConfig =
-        pDpLibConnector->connector->getActiveLinkConfig();
-
-    linkConfig.bEnableFEC = enable;
-
-    return pDpLibConnector->connector->setPreferredLinkConfig(linkConfig,
-                                                              TRUE /* commit */,
-                                                              TRUE /* force */);
-}
