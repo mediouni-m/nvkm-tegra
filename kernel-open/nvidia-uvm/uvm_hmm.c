@@ -956,6 +956,7 @@ static NV_STATUS split_block_if_needed(uvm_va_block_t *va_block,
     uvm_va_space_t *va_space;
     struct mm_struct *mm;
     struct vm_area_struct *vma;
+    uvm_va_block_region_t region;
     NvU64 addr, from, to;
     uvm_va_block_t *new;
     NV_STATUS status = NV_OK;
@@ -997,6 +998,7 @@ static NV_STATUS split_block_if_needed(uvm_va_block_t *va_block,
 
         from = max(addr, (NvU64)vma->vm_start);
         to = min(va_block->end, (NvU64)vma->vm_end - 1);
+        region = uvm_va_block_region_from_start_end(va_block, from, to);
 
         if (!uvm_hmm_vma_is_valid(vma, from, false))
             continue;
@@ -1794,11 +1796,7 @@ static NV_STATUS gpu_chunk_add(uvm_va_block_t *va_block,
     uvm_processor_mask_set(&va_block->resident, id);
     uvm_page_mask_set(&gpu_state->resident, page_index);
 
-    // It is safe to modify the page index field without holding any PMM locks
-    // because the chunk is allocated, which means that none of the other
-    // fields in the bitmap can change.
     gpu_chunk->va_block = va_block;
-    gpu_chunk->va_block_page_index = page_index;
 
     gpu_state->chunks[page_index] = gpu_chunk;
 
@@ -2233,6 +2231,7 @@ static NV_STATUS uvm_hmm_devmem_fault_finalize_and_map(uvm_hmm_devmem_fault_cont
 {
     uvm_processor_id_t processor_id;
     uvm_service_block_context_t *service_context;
+    uvm_va_block_retry_t *va_block_retry;
     const unsigned long *src_pfns;
     unsigned long *dst_pfns;
     uvm_page_mask_t *page_mask;
@@ -2244,6 +2243,7 @@ static NV_STATUS uvm_hmm_devmem_fault_finalize_and_map(uvm_hmm_devmem_fault_cont
     processor_id = devmem_fault_context->processor_id;
     service_context = devmem_fault_context->service_context;
     va_block = devmem_fault_context->va_block;
+    va_block_retry = devmem_fault_context->va_block_retry;
     src_pfns = service_context->block_context->hmm.src_pfns;
     dst_pfns = service_context->block_context->hmm.dst_pfns;
     region = service_context->region;
@@ -2905,6 +2905,7 @@ static NV_STATUS uvm_hmm_gpu_fault_finalize_and_map(uvm_hmm_gpu_fault_event_t *u
     uvm_processor_id_t processor_id;
     uvm_processor_id_t new_residency;
     uvm_va_block_t *va_block;
+    uvm_va_block_retry_t *va_block_retry;
     uvm_service_block_context_t *service_context;
     const unsigned long *src_pfns;
     unsigned long *dst_pfns;
@@ -2916,6 +2917,7 @@ static NV_STATUS uvm_hmm_gpu_fault_finalize_and_map(uvm_hmm_gpu_fault_event_t *u
     processor_id = uvm_hmm_gpu_fault_event->processor_id;
     new_residency = uvm_hmm_gpu_fault_event->new_residency;
     va_block = uvm_hmm_gpu_fault_event->va_block;
+    va_block_retry = uvm_hmm_gpu_fault_event->va_block_retry;
     service_context = uvm_hmm_gpu_fault_event->service_context;
     src_pfns = service_context->block_context->hmm.src_pfns;
     dst_pfns = service_context->block_context->hmm.dst_pfns;
@@ -3124,6 +3126,7 @@ static NV_STATUS uvm_hmm_migrate_alloc_and_copy(struct vm_area_struct *vma,
 static NV_STATUS uvm_hmm_migrate_finalize(uvm_hmm_migrate_event_t *uvm_hmm_migrate_event)
 {
     uvm_va_block_t *va_block;
+    uvm_va_block_retry_t *va_block_retry;
     uvm_va_block_context_t *va_block_context;
     uvm_va_block_region_t region;
     uvm_processor_id_t dest_id;
@@ -3133,6 +3136,7 @@ static NV_STATUS uvm_hmm_migrate_finalize(uvm_hmm_migrate_event_t *uvm_hmm_migra
     unsigned long *dst_pfns;
 
     va_block = uvm_hmm_migrate_event->va_block;
+    va_block_retry = uvm_hmm_migrate_event->va_block_retry;
     va_block_context = uvm_hmm_migrate_event->service_context->block_context;
     region = uvm_hmm_migrate_event->region;
     dest_id = uvm_hmm_migrate_event->dest_id;
@@ -3689,7 +3693,7 @@ NV_STATUS uvm_hmm_va_block_update_residency_info(uvm_va_block_t *va_block,
     uvm_mutex_unlock(&va_block->lock);
     uvm_hmm_migrate_finish(va_block);
 
-    return status;
+    return NV_OK;
 }
 
 NV_STATUS uvm_test_split_invalidate_delay(UVM_TEST_SPLIT_INVALIDATE_DELAY_PARAMS *params, struct file *filp)

@@ -194,7 +194,6 @@ vgpuMgrReserveSystemChannelIDs
         NvU32       runlistId;
         CHID_MGR   *pChidMgr;
         NvU32       currentNumChannels = numChannels;
-        NvU32       hostChannelCount;
 
         if (engineFifoList[i].engineData[ENGINE_INFO_TYPE_RM_ENGINE_TYPE] ==
             RM_ENGINE_TYPE_SW)
@@ -214,13 +213,9 @@ vgpuMgrReserveSystemChannelIDs
                                                     &runlistId));
         pChidMgr = kfifoGetChidMgr(pGpu, pKernelFifo, runlistId);
 
-        hostChannelCount = kfifoChidMgrGetNumChannels(pGpu, pKernelFifo, pChidMgr);
         //
         // On hyperv host, KMD/OS uses a CE channel for some paging oprations.
-        // For Blackwell+, since we don't have powerOf2 restriction we will calculate channel count
-        // using reserved ce channel and available host channel count
-
-        // For prev, GPUs,  we need to reduce the number of channels for guest to prev
+        // so, we need to reduce the number of channels for guest to prev
         // power of 2 and then reserve the channels. This applies to MIG vGPU
         // profiles as well.
         // Now numChannels received as input argument is prevPow2(maxPhysicalChannels/vgpuTypeInfo->maxInstance)
@@ -229,24 +224,10 @@ vgpuMgrReserveSystemChannelIDs
 		// is pow2 or MIG is enabled
 		//
         if (hypervisorIsType(OS_HYPERVISOR_HYPERV) &&
-            (RM_ENGINE_TYPE_IS_COPY(engineFifoList[i].engineData[ENGINE_INFO_TYPE_RM_ENGINE_TYPE])))
+            (RM_ENGINE_TYPE_IS_COPY(engineFifoList[i].engineData[ENGINE_INFO_TYPE_RM_ENGINE_TYPE])) &&
+            (ONEBITSET(vgpuTypeInfo->maxInstance) || IS_MIG_ENABLED(pGpu)))
         {
-            if (gpuIsNonPowerOf2ChannelCountSupported(pGpu))
-            {
-                if (IS_MIG_ENABLED(pGpu))
-                {
-                    currentNumChannels = (hostChannelCount - HYPERV_RESERVED_CE_CHANNELS_KMD) / vgpuTypeInfo->maxInstancePerGI;
-                }
-                else
-                {
-                    currentNumChannels = (hostChannelCount - HYPERV_RESERVED_CE_CHANNELS_KMD) / vgpuTypeInfo->maxInstance;
-                }
-            }
-
-            else if (ONEBITSET(vgpuTypeInfo->maxInstance) || IS_MIG_ENABLED(pGpu))
-            {
-                currentNumChannels /= 2;
-            }
+            currentNumChannels /= 2;
         }
 
         //
@@ -350,7 +331,7 @@ NvU32 vgpuMgrGetSwrlCountToAllocate(OBJGPU *pGpu)
 {
     NvU32 num_swrl;
 
-    if (IS_MIG_ENABLED(pGpu))
+    if (IS_MIG_IN_USE(pGpu))
     {
         if (IsGB20XorBetter(pGpu))
         {

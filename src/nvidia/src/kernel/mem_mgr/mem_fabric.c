@@ -552,14 +552,11 @@ memoryfabricConstruct_IMPL
         return NV_ERR_INVALID_STATE;
     }
 
-    if (
-        (pAllocParams->pageSize != NV_MEMORY_FABRIC_PAGE_SIZE_256G) &&
-        (pAllocParams->pageSize != NV_MEMORY_FABRIC_PAGE_SIZE_512M) &&
-        (pAllocParams->pageSize != NV_MEMORY_FABRIC_PAGE_SIZE_2M))
+
+    if (!memmgrIsValidFlaPageSize_HAL(pGpu, pMemoryManager, pAllocParams->pageSize, NV_FALSE))
     {
         NV_PRINTF(LEVEL_ERROR, "Unsupported pageSize: 0x%llx\n",
                   pAllocParams->pageSize);
-
         return NV_ERR_INVALID_ARGUMENT;
     }
 

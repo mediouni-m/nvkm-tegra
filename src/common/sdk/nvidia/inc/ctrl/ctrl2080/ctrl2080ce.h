@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright (c) 2014-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright (c) 2014-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: MIT
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -100,6 +100,8 @@ typedef struct NV2080_CTRL_CE_GET_CAPS_V2_PARAMS {
 #define NV2080_CTRL_CE_CAPS_CE_SUPPORTS_PIPELINED_BL         1:0x02
 #define NV2080_CTRL_CE_CAPS_CE_CC_SECURE                     1:0x04
 #define NV2080_CTRL_CE_CAPS_CE_DECOMP_SUPPORTED              1:0x08
+#define NV2080_CTRL_CE_CAPS_CE_CC_WORK_SUBMIT                1:0x10
+#define NV2080_CTRL_CE_CAPS_CE_SCRUB                         1:0x40
 
 /*
  *   NV2080_CTRL_CE_CAPS_CE_GRCE
@@ -140,6 +142,12 @@ typedef struct NV2080_CTRL_CE_GET_CAPS_V2_PARAMS {
  *   NV2080_CTRL_CE_CAPS_CE_DECOMP_SUPPORTED
  *     Set if the CE is capable of handling decompression workloads;
  *     async copies will not be supported on the same CE
+ *
+ *   NV2080_CTRL_CE_CAPS_CE_CC_WORK_SUBMIT
+ *     Set if the CE can be used for work launch/completion in CC mode
+ *
+ *   NV2080_CTRL_CE_CAPS_CE_SCRUB
+ *     Set if the CE can be used for fast scrubbing
  */
 
 /*
@@ -421,6 +429,7 @@ typedef enum NV2080_CTRL_CE_LCE_TYPE {
     NV2080_CTRL_CE_LCE_TYPE_PCIE_WR = 7,
     NV2080_CTRL_CE_LCE_TYPE_C2C_H2D = 8,
     NV2080_CTRL_CE_LCE_TYPE_C2C_D2H = 9,
+    NV2080_CTRL_CE_LCE_TYPE_CC_WORK_SUBMIT = 10,
 } NV2080_CTRL_CE_LCE_TYPE;
 
 /*

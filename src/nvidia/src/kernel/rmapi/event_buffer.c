@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright (c) 2017-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright (c) 2017-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: MIT
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -195,7 +195,8 @@ eventbufferConstruct_IMPL
         NvU32 flags = 0;
 
         // Allow the mapping to succeed when HCC is enabled in devtools mode
-        if (kbusIsBarAccessBlocked(GPU_GET_KERNEL_BUS(pGpu)) &&
+        KernelBus *pKernelBus = GPU_GET_KERNEL_BUS(pGpu);
+        if (pKernelBus != NULL && kbusIsBarAccessBlocked(pKernelBus) &&
             gpuIsCCDevToolsModeEnabled(pGpu))
         {
             flags = FLD_SET_DRF(OS33, _FLAGS, _ALLOW_MAPPING_ON_HCC, _YES, flags);

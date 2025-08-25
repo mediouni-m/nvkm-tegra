@@ -30,6 +30,7 @@
 // Source file:      ctrl/ctrl2080/ctrl2080nvlink.finn
 //
 
+#include "nvfixedtypes.h"
 #include "ctrl/ctrl2080/ctrl2080base.h"
 #include "ctrl/ctrl2080/ctrl2080nvlink_common.h"
 #include "nvcfg_sdk.h"
@@ -867,153 +868,156 @@ typedef struct NV2080_CTRL_NVLINK_CLEAR_COUNTERS_PARAMS {
 } NV2080_CTRL_NVLINK_CLEAR_COUNTERS_PARAMS;
 
 
-#define NV2080_CTRL_NVLINK_COUNTER_TP_TL_TX0                                0U
-#define NV2080_CTRL_NVLINK_COUNTER_TP_TL_TX1                                1U
-#define NV2080_CTRL_NVLINK_COUNTER_TP_TL_RX0                                2U
-#define NV2080_CTRL_NVLINK_COUNTER_TP_TL_RX1                                3U
+#define NV2080_CTRL_NVLINK_COUNTER_TP_TL_TX0                                  0U
+#define NV2080_CTRL_NVLINK_COUNTER_TP_TL_TX1                                  1U
+#define NV2080_CTRL_NVLINK_COUNTER_TP_TL_RX0                                  2U
+#define NV2080_CTRL_NVLINK_COUNTER_TP_TL_RX1                                  3U
 
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_ECC_LANE_SIZE              4U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_ECC_LANE_L0                4U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_ECC_LANE_L1                5U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_ECC_LANE_L2                6U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_ECC_LANE_L3                7U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_ECC_LANE_SIZE                4U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_ECC_LANE_L0                  4U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_ECC_LANE_L1                  5U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_ECC_LANE_L2                  6U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_ECC_LANE_L3                  7U
 
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_SIZE              8U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L0                8U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L1                9U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L2                10U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L3                11U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L4                12U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L5                13U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L6                14U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L7                15U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_SIZE                8U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L0                  8U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L1                  9U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L2                  10U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L3                  11U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L4                  12U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L5                  13U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L6                  14U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_LANE_L7                  15U
 
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_TX_ERR_RECOVERY                   16U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_TX_ERR_RECOVERY                     16U
 
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_TX_ERR_REPLAY                     17U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_REPLAY                     18U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_TX_ERR_REPLAY                       17U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_REPLAY                       18U
 
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_MASKED                 19U
-#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_FLIT                   20U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_MASKED                   19U
+#define NV2080_CTRL_NVLINK_COUNTER_ERR_DL_RX_ERR_CRC_FLIT                     20U
 
-#define NV2080_CTRL_NVLINK_COUNTER_LP_DL                                    21U
+#define NV2080_CTRL_NVLINK_COUNTER_LP_DL                                      21U
 
 #define NV2080_CTRL_NVLINK_COUNTER_V1_MAX_COUNTER NV2080_CTRL_NVLINK_COUNTER_LP_DL
 
 /* Transmit Counters */
-#define NV2080_CTRL_NVLINK_COUNTER_XMIT_PACKETS                             22U
-#define NV2080_CTRL_NVLINK_COUNTER_XMIT_BYTES                               23U
+#define NV2080_CTRL_NVLINK_COUNTER_XMIT_PACKETS                               22U
+#define NV2080_CTRL_NVLINK_COUNTER_XMIT_BYTES                                 23U
 /* Received Counters */
-#define NV2080_CTRL_NVLINK_COUNTER_RCV_PACKETS                              24U
-#define NV2080_CTRL_NVLINK_COUNTER_RCV_BYTES                                25U
+#define NV2080_CTRL_NVLINK_COUNTER_RCV_PACKETS                                24U
+#define NV2080_CTRL_NVLINK_COUNTER_RCV_BYTES                                  25U
 /* Link Events */
-#define NV2080_CTRL_NVLINK_COUNTER_LINK_ERROR_RECOVERY_COUNTER              26U
-#define NV2080_CTRL_NVLINK_COUNTER_LINK_DOWNED_COUNTER                      27U
-#define NV2080_CTRL_NVLINK_COUNTER_LINK_RECOVERY_SUCCESSFUL_COUNTER         28U
+#define NV2080_CTRL_NVLINK_COUNTER_LINK_ERROR_RECOVERY_COUNTER                26U
+#define NV2080_CTRL_NVLINK_COUNTER_LINK_DOWNED_COUNTER                        27U
+#define NV2080_CTRL_NVLINK_COUNTER_LINK_RECOVERY_SUCCESSFUL_COUNTER           28U
 /* Link Receive Errors */
-#define NV2080_CTRL_NVLINK_COUNTER_RCV_ERRORS                               29U
-#define NV2080_CTRL_NVLINK_COUNTER_RCV_REMOTE_ERRORS                        30U
-#define NV2080_CTRL_NVLINK_COUNTER_RCV_GENERAL_ERRORS                       31U
+#define NV2080_CTRL_NVLINK_COUNTER_RCV_ERRORS                                 29U
+#define NV2080_CTRL_NVLINK_COUNTER_RCV_REMOTE_ERRORS                          30U
+#define NV2080_CTRL_NVLINK_COUNTER_RCV_GENERAL_ERRORS                         31U
 /* Link Receive Errors Detail */
-#define NV2080_CTRL_NVLINK_COUNTER_RCV_MALFORMED_PKT_ERROR                  32U
-#define NV2080_CTRL_NVLINK_COUNTER_RCV_BUFFER_OVERRUN_ERROR                 33U
-#define NV2080_CTRL_NVLINK_COUNTER_RCV_VL15DROPPED_ERROR                    34U
+#define NV2080_CTRL_NVLINK_COUNTER_RCV_MALFORMED_PKT_ERROR                    32U
+#define NV2080_CTRL_NVLINK_COUNTER_RCV_BUFFER_OVERRUN_ERROR                   33U
+#define NV2080_CTRL_NVLINK_COUNTER_RCV_VL15DROPPED_ERROR                      34U
 /* Link Other Errors Detail */
-#define NV2080_CTRL_NVLINK_COUNTER_LINK_INTEGRITY_ERRORS                    35U
-#define NV2080_CTRL_NVLINK_COUNTER_BUFFER_OVERRUN_ERRORS                    36U
+#define NV2080_CTRL_NVLINK_COUNTER_LINK_INTEGRITY_ERRORS                      35U
+#define NV2080_CTRL_NVLINK_COUNTER_BUFFER_OVERRUN_ERRORS                      36U
 /* Link Transmit Errors */
-#define NV2080_CTRL_NVLINK_COUNTER_XMIT_WAIT_TIME                           37U
-#define NV2080_CTRL_NVLINK_COUNTER_XMIT_ERRORS                              38U
+#define NV2080_CTRL_NVLINK_COUNTER_XMIT_WAIT_TIME                             37U
+#define NV2080_CTRL_NVLINK_COUNTER_XMIT_ERRORS                                38U
 /* FEC Block Counters */
-#define NV2080_CTRL_NVLINK_COUNTER_SINGLE_ERROR_BLOCKS                      39U
-#define NV2080_CTRL_NVLINK_COUNTER_CORRECTED_BLOCKS                         40U
-#define NV2080_CTRL_NVLINK_COUNTER_UNCORRECTED_BLOCKS                       41U
+#define NV2080_CTRL_NVLINK_COUNTER_SINGLE_ERROR_BLOCKS                        39U
+#define NV2080_CTRL_NVLINK_COUNTER_CORRECTED_BLOCKS                           40U
+#define NV2080_CTRL_NVLINK_COUNTER_UNCORRECTED_BLOCKS                         41U
 /* FEC Symbol Counters */
-#define NV2080_CTRL_NVLINK_COUNTER_CORRECTED_SYMBOLS_LANE_0                 42U
-#define NV2080_CTRL_NVLINK_COUNTER_CORRECTED_SYMBOLS_LANE_1                 43U
-#define NV2080_CTRL_NVLINK_COUNTER_CORRECTED_SYMBOLS_TOTAL                  44U
+#define NV2080_CTRL_NVLINK_COUNTER_CORRECTED_SYMBOLS_LANE_0                   42U
+#define NV2080_CTRL_NVLINK_COUNTER_CORRECTED_SYMBOLS_LANE_1                   43U
+#define NV2080_CTRL_NVLINK_COUNTER_CORRECTED_SYMBOLS_TOTAL                    44U
 /* FEC Raw Error Counters */
-#define NV2080_CTRL_NVLINK_COUNTER_RAW_ERRORS_LANE_0                        45U
-#define NV2080_CTRL_NVLINK_COUNTER_RAW_ERRORS_LANE_1                        46U
-#define NV2080_CTRL_NVLINK_COUNTER_CORRECTED_BITS                           47U
+#define NV2080_CTRL_NVLINK_COUNTER_RAW_ERRORS_LANE_0                          45U
+#define NV2080_CTRL_NVLINK_COUNTER_RAW_ERRORS_LANE_1                          46U
+#define NV2080_CTRL_NVLINK_COUNTER_CORRECTED_BITS                             47U
 /* FEC Raw BER */
-#define NV2080_CTRL_NVLINK_COUNTER_RAW_BER_LANE_0                           48U
-#define NV2080_CTRL_NVLINK_COUNTER_RAW_BER_LANE_1                           49U
-#define NV2080_CTRL_NVLINK_COUNTER_RAW_BER_TOTAL                            50U
+#define NV2080_CTRL_NVLINK_COUNTER_RAW_BER_LANE_0                             48U
+#define NV2080_CTRL_NVLINK_COUNTER_RAW_BER_LANE_1                             49U
+#define NV2080_CTRL_NVLINK_COUNTER_RAW_BER_TOTAL                              50U
 /* FEC Effective BER */
-#define NV2080_CTRL_NVLINK_COUNTER_NO_ERROR_BLOCKS                          51U
-#define NV2080_CTRL_NVLINK_COUNTER_EFFECTIVE_ERRORS                         52U
-#define NV2080_CTRL_NVLINK_COUNTER_EFFECTIVE_BER                            53U
+#define NV2080_CTRL_NVLINK_COUNTER_NO_ERROR_BLOCKS                            51U
+#define NV2080_CTRL_NVLINK_COUNTER_EFFECTIVE_ERRORS                           52U
+#define NV2080_CTRL_NVLINK_COUNTER_EFFECTIVE_BER                              53U
 /* Phy Symbol Errors Counters */
-#define NV2080_CTRL_NVLINK_COUNTER_SYMBOL_ERRORS                            54U
-#define NV2080_CTRL_NVLINK_COUNTER_SYMBOL_BER                               55U
-#define NV2080_CTRL_NVLINK_COUNTER_RECEIVED_BITS                            56U
+#define NV2080_CTRL_NVLINK_COUNTER_SYMBOL_ERRORS                              54U
+#define NV2080_CTRL_NVLINK_COUNTER_SYMBOL_BER                                 55U
+#define NV2080_CTRL_NVLINK_COUNTER_RECEIVED_BITS                              56U
 /* Phy Other Errors Counters */
-#define NV2080_CTRL_NVLINK_COUNTER_SYNC_HEADER_ERRORS                       57U
-#define NV2080_CTRL_NVLINK_COUNTER_TIME_SINCE_LAST_CLEAR                    58U
+#define NV2080_CTRL_NVLINK_COUNTER_SYNC_HEADER_ERRORS                         57U
+#define NV2080_CTRL_NVLINK_COUNTER_TIME_SINCE_LAST_CLEAR                      58U
 /* PLR Receive Counters */
-#define NV2080_CTRL_NVLINK_COUNTER_PLR_RCV_BLOCKS                           59U
-#define NV2080_CTRL_NVLINK_COUNTER_PLR_RCV_BLOCKS_WITH_UNCORRECTABLE_ERRORS 60U
-#define NV2080_CTRL_NVLINK_COUNTER_PLR_RCV_BLOCKS_WITH_ERRORS               61U
+#define NV2080_CTRL_NVLINK_COUNTER_PLR_RCV_BLOCKS                             59U
+#define NV2080_CTRL_NVLINK_COUNTER_PLR_RCV_BLOCKS_WITH_UNCORRECTABLE_ERRORS   60U
+#define NV2080_CTRL_NVLINK_COUNTER_PLR_RCV_BLOCKS_WITH_ERRORS                 61U
 /* PLR Transmit Counters */
-#define NV2080_CTRL_NVLINK_COUNTER_PLR_XMIT_BLOCKS                          62U
-#define NV2080_CTRL_NVLINK_COUNTER_PLR_XMIT_RETRY_BLOCKS                    63U
-#define NV2080_CTRL_NVLINK_COUNTER_PLR_XMIT_RETRY_EVENTS                    64U
+#define NV2080_CTRL_NVLINK_COUNTER_PLR_XMIT_BLOCKS                            62U
+#define NV2080_CTRL_NVLINK_COUNTER_PLR_XMIT_RETRY_BLOCKS                      63U
+#define NV2080_CTRL_NVLINK_COUNTER_PLR_XMIT_RETRY_EVENTS                      64U
 /* PLR BW Loss Counters */
-#define NV2080_CTRL_NVLINK_COUNTER_PLR_BW_LOSS                              65U
+#define NV2080_CTRL_NVLINK_COUNTER_PLR_BW_LOSS                                65U
 /* NVLE Rx counters */
-#define NV2080_CTRL_NVLINK_COUNTER_NVLE_RX_GOOD                             66U
-#define NV2080_CTRL_NVLINK_COUNTER_NVLE_RX_ERROR                            67U
-#define NV2080_CTRL_NVLINK_COUNTER_NVLE_RX_AUTH                             68U
+#define NV2080_CTRL_NVLINK_COUNTER_NVLE_RX_GOOD                               66U
+#define NV2080_CTRL_NVLINK_COUNTER_NVLE_RX_ERROR                              67U
+#define NV2080_CTRL_NVLINK_COUNTER_NVLE_RX_AUTH                               68U
 /* NVLE Tx Counters */
-#define NV2080_CTRL_NVLINK_COUNTER_NVLE_TX_GOOD                             69U
-#define NV2080_CTRL_NVLINK_COUNTER_NVLE_TX_ERROR                            70U
+#define NV2080_CTRL_NVLINK_COUNTER_NVLE_TX_GOOD                               69U
+#define NV2080_CTRL_NVLINK_COUNTER_NVLE_TX_ERROR                              70U
 /* FEC Histogram */
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_0                                71U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_1                                72U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_2                                73U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_3                                74U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_4                                75U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_5                                76U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_6                                77U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_7                                78U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_8                                79U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_9                                80U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_10                               81U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_11                               82U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_12                               83U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_13                               84U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_14                               85U
-#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_15                               86U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_0                                  71U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_1                                  72U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_2                                  73U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_3                                  74U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_4                                  75U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_5                                  76U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_6                                  77U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_7                                  78U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_8                                  79U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_9                                  80U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_10                                 81U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_11                                 82U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_12                                 83U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_13                                 84U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_14                                 85U
+#define NV2080_CTRL_NVLINK_COUNTER_HISTORY_15                                 86U
 
 /* Throughput counters */
-#define NV2080_CTRL_NVLINK_COUNTER_TP_RX_DATA                               87U
-#define NV2080_CTRL_NVLINK_COUNTER_TP_TX_DATA                               88U
-#define NV2080_CTRL_NVLINK_COUNTER_TP_RX_RAW                                89U
-#define NV2080_CTRL_NVLINK_COUNTER_TP_TX_RAW                                90U
+#define NV2080_CTRL_NVLINK_COUNTER_TP_RX_DATA                                 87U
+#define NV2080_CTRL_NVLINK_COUNTER_TP_TX_DATA                                 88U
+#define NV2080_CTRL_NVLINK_COUNTER_TP_RX_RAW                                  89U
+#define NV2080_CTRL_NVLINK_COUNTER_TP_TX_RAW                                  90U
 
 /* Low power counters */
-#define NV2080_CTRL_NVLINK_COUNTER_L1_ENTRY                                 91U
-#define NV2080_CTRL_NVLINK_COUNTER_L1_ENTRY_FORCE                           92U
-#define NV2080_CTRL_NVLINK_COUNTER_L1_EXIT                                  93U
-#define NV2080_CTRL_NVLINK_COUNTER_L1_EXIT_RECAL                            94U
-#define NV2080_CTRL_NVLINK_COUNTER_L1_EXIT_REMOTE                           95U
-#define NV2080_CTRL_NVLINK_COUNTER_L1_LP_STEADY_STATE_TIME                  96U
-#define NV2080_CTRL_NVLINK_COUNTER_L1_HIGH_SPEED_STEADY_STATE_TIME          97U
-#define NV2080_CTRL_NVLINK_COUNTER_L1_OTHER_STATE_TIME                      98U
-#define NV2080_CTRL_NVLINK_COUNTER_LP_LOCAL_ENTRY_TIME                      99U
-#define NV2080_CTRL_NVLINK_COUNTER_LP_LOCAL_EXIT_TIME                       100U
-#define NV2080_CTRL_NVLINK_COUNTER_LP_LOCAL_FULL_BW_ENTRY_TIME              101U
-#define NV2080_CTRL_NVLINK_COUNTER_LP_LOCAL_FULL_BW_EXIT_TIME               102U
-#define NV2080_CTRL_NVLINK_COUNTER_LP_REMOTE_ENTRY_TIME                     103U
-#define NV2080_CTRL_NVLINK_COUNTER_LP_REMOTE_EXIT_TIME                      104U
-#define NV2080_CTRL_NVLINK_COUNTER_LP_REMOTE_FULL_BW_ENTRY_TIME             105U
-#define NV2080_CTRL_NVLINK_COUNTER_LP_REMOTE_FULL_BW_EXIT_TIME              106U
+#define NV2080_CTRL_NVLINK_COUNTER_L1_ENTRY                                   91U
+#define NV2080_CTRL_NVLINK_COUNTER_L1_ENTRY_FORCE                             92U
+#define NV2080_CTRL_NVLINK_COUNTER_L1_EXIT                                    93U
+#define NV2080_CTRL_NVLINK_COUNTER_L1_EXIT_RECAL                              94U
+#define NV2080_CTRL_NVLINK_COUNTER_L1_EXIT_REMOTE                             95U
+#define NV2080_CTRL_NVLINK_COUNTER_L1_LP_STEADY_STATE_TIME                    96U
+#define NV2080_CTRL_NVLINK_COUNTER_L1_HIGH_SPEED_STEADY_STATE_TIME            97U
+#define NV2080_CTRL_NVLINK_COUNTER_L1_OTHER_STATE_TIME                        98U
+#define NV2080_CTRL_NVLINK_COUNTER_LP_LOCAL_ENTRY_TIME                        99U
+#define NV2080_CTRL_NVLINK_COUNTER_LP_LOCAL_EXIT_TIME                         100U
+#define NV2080_CTRL_NVLINK_COUNTER_LP_LOCAL_FULL_BW_ENTRY_TIME                101U
+#define NV2080_CTRL_NVLINK_COUNTER_LP_LOCAL_FULL_BW_EXIT_TIME                 102U
+#define NV2080_CTRL_NVLINK_COUNTER_LP_REMOTE_ENTRY_TIME                       103U
+#define NV2080_CTRL_NVLINK_COUNTER_LP_REMOTE_EXIT_TIME                        104U
+#define NV2080_CTRL_NVLINK_COUNTER_LP_REMOTE_FULL_BW_ENTRY_TIME               105U
+#define NV2080_CTRL_NVLINK_COUNTER_LP_REMOTE_FULL_BW_EXIT_TIME                106U
 
-#define NV2080_CTRL_NVLINK_COUNTERS_MAX                                     107U
+#define NV2080_CTRL_NVLINK_COUNTER_PLR_LAST_RAW_BER                           107U
+#define NV2080_CTRL_NVLINK_COUNTER_PLR_XMIT_RETRY_EVENTS_WITHIN_T_SEC_MAX_LOW 108U
 
-#define NV2080_CTRL_NVLINK_COUNTER_MAX_GROUPS                               2U
-#define NV2080_CTRL_NVLINK_COUNTER_MAX_COUNTERS_PER_LINK_IN_REQ             28
+#define NV2080_CTRL_NVLINK_COUNTERS_MAX                                       109U
+
+#define NV2080_CTRL_NVLINK_COUNTER_MAX_GROUPS                                 2U
+#define NV2080_CTRL_NVLINK_COUNTER_MAX_COUNTERS_PER_LINK_IN_REQ               28
 #define NV2080_CTRL_NVLINK_COUNTER_V2_GROUP(i)  ((i) / 64)
 #define NV2080_CTRL_NVLINK_COUNTER_V2_COUNTER_MASK(i) ((NvU64)1 << ((i) % 64))
 
@@ -3226,10 +3230,6 @@ typedef struct NV2080_CTRL_NVLINK_PRM_ACCESS_PLIB_PARAMS {
  *     Platform indicated NVLink-peer type (e.g. switch present or not)
  *   moduleId
  *     ID of this GPU within the node
- *   nvlinkSignalingProtocol
- *     signaling protocol (xdr/bidir)
- *   lanesPerLink
- *     lanes per link encoding (x1/x2)
  */
 
 #define NV2080_CTRL_CMD_NVLINK_GET_PLATFORM_INFO (0x20803083U) /* finn: Evaluated from "(FINN_NV20_SUBDEVICE_0_NVLINK_INTERFACE_ID << 8) | NV2080_CTRL_NVLINK_GET_PLATFORM_INFO_PARAMS_MESSAGE_ID" */
@@ -3245,8 +3245,9 @@ typedef struct NV2080_CTRL_NVLINK_GET_PLATFORM_INFO_PARAMS {
     NvU8 peerType;
     NvU8 moduleId;
     NvU8 nvlinkSignalingProtocol;
-    NvU8 lanesPerLink;
 } NV2080_CTRL_NVLINK_GET_PLATFORM_INFO_PARAMS;
+
+
 
 /*
  * Structure to store UPHY cmd data.
@@ -3712,6 +3713,107 @@ typedef struct NV2080_CTRL_NVLINK_PRM_ACCESS_PPRM_PARAMS {
     NvU8                        wd_host_serdes_feq;
     NvU8                        wd_host_logic_re_lock;
 } NV2080_CTRL_NVLINK_PRM_ACCESS_PPRM_PARAMS;
+
+#define NV2080_CTRL_NVLINK_FIXED_POINT_HISTOGRAM_MAX_SIZE 32U
+
+typedef struct NV2080_CTRL_NVLINK_FIXED_POINT_HISTOGRAM {
+    NvUFXP0_8 data[NV2080_CTRL_NVLINK_FIXED_POINT_HISTOGRAM_MAX_SIZE];
+    NvU32     size;
+} NV2080_CTRL_NVLINK_FIXED_POINT_HISTOGRAM;
+
+/*
+ * NV2080_CTRL_NVLINK_GET_LINK_ACCUMULATIVE_METRIC_DATA
+ *
+ *  This command is used to retrieve persistent per-link metrics from beginning of life.
+ *    This command is supported for NVL IP version 5.0
+ *
+ *  [in]  linkId
+ *      link ID to query
+ *  [out] globalMaxRawBERExp
+ *      Largest lifetime RAW BER (exponent only)
+ *  [out] globalMaxEffBERExp
+ *      Largest lifetime EFF BER (exponent only)
+ *  [out] linkDownCount
+ *      Lifetime count of link down events (saturates)
+ *  [out] downReasonHistogram
+ *      Fixed-point histogram of unintentional link down reason codes with
+ *      recency bias
+ */
+
+#define NV2080_CTRL_CMD_NVLINK_GET_LINK_ACCUMULATIVE_METRIC_DATA (0x20803097U) /* finn: Evaluated from "(FINN_NV20_SUBDEVICE_0_NVLINK_INTERFACE_ID << 8) | NV2080_CTRL_NVLINK_GET_LINK_ACCUMULATIVE_METRIC_DATA_PARAMS_MESSAGE_ID" */
+
+#define NV2080_CTRL_NVLINK_GET_LINK_ACCUMULATIVE_METRIC_DATA_PARAMS_MESSAGE_ID (0x97U)
+
+typedef struct NV2080_CTRL_NVLINK_GET_LINK_ACCUMULATIVE_METRIC_DATA_PARAMS {
+    NvU32                                    linkId;
+    NvU8                                     globalMaxRawBERExp;
+    NvU8                                     globalMaxEffBERExp;
+    NvU32                                    linkDownCount;
+    NV2080_CTRL_NVLINK_FIXED_POINT_HISTOGRAM downReasonHistogram;
+} NV2080_CTRL_NVLINK_GET_LINK_ACCUMULATIVE_METRIC_DATA_PARAMS;
+
+/*
+ * NV2080_CTRL_NVLINK_GET_LINK_RECORD_METRIC_DATA
+ *
+ *  This command is used to retrieve most recent persistent per-link metrics.
+ *    This command is supported for NVL IP version 5.0
+ *
+ *  [in]  linkId
+ *      link ID to query
+ *  [out] initialRawBERExp
+ *      Raw BER from most recent linkup (exponent only)
+ *  [out] initialEffBERExp
+ *      Eff BER from most recent linkup (exponent only)
+ *  [out] lastDownReason
+ *      Port down reason code from most recent linkdown
+ *  [out] uptime
+ *      Total time port has been up since most recent linkup (floating point msec)
+ *  [out] localMaxRawBERExp
+ *      Largest Raw BER reading since most recent linkup (exponent only)
+ *  [out] localMaxEffBERExp
+ *      Largest Eff BER reading since most recent linkup (exponent only)
+ *  [out] currEffBERMonitor
+ *      Current Eff BER monitor from most recent linkup
+ *  [out] plrXmitRetryWithinTSecMaxLo
+ *      PLR retransmissions in time window
+ *  [out] totalSuccessfulRecoveryEvents
+ *      Total number of times the Port Training state machine has
+ *        successfullycompleted the link error recovery process
+ */
+#define NV2080_CTRL_CMD_NVLINK_GET_LINK_RECORD_METRIC_DATA (0x20803098U) /* finn: Evaluated from "(FINN_NV20_SUBDEVICE_0_NVLINK_INTERFACE_ID << 8) | NV2080_CTRL_NVLINK_GET_LINK_RECORD_METRIC_DATA_PARAMS_MESSAGE_ID" */
+
+#define NV2080_CTRL_NVLINK_GET_LINK_RECORD_METRIC_DATA_PARAMS_MESSAGE_ID (0x98U)
+
+typedef struct NV2080_CTRL_NVLINK_GET_LINK_RECORD_METRIC_DATA_PARAMS {
+    NvU32 linkId;
+    NvU8  initialRawBERExp;
+    NvU8  initialEffBERExp;
+    NvU8  lastDownReason;
+    NvU32 uptime;
+    NvU8  localMaxRawBERExp;
+    NvU8  localMaxEffBERExp;
+    NvU16 currEffBERMonitor;
+    NvU32 plrXmitRetryWithinTSecMaxLo;
+    NvU32 totalSuccessfulRecoveryEvents;
+} NV2080_CTRL_NVLINK_GET_LINK_RECORD_METRIC_DATA_PARAMS;
+
+/*
+ * NV2080_CTRL_NVLINK_GET_DEVICE_RECORD_METRIC_DATA
+ *
+ *  This command is used to retrieve most recent persistent per-device metrics.
+ *    This command is supported for NVL IP version 5.0
+ *
+ *  [out] MFDE
+ *      PRM payload of most recent NETIR_MFDE_EVENT error
+ */
+
+#define NV2080_CTRL_CMD_NVLINK_GET_DEVICE_RECORD_METRIC_DATA (0x20803099U) /* finn: Evaluated from "(FINN_NV20_SUBDEVICE_0_NVLINK_INTERFACE_ID << 8) | NV2080_CTRL_NVLINK_GET_DEVICE_RECORD_METRIC_DATA_PARAMS_MESSAGE_ID" */
+
+#define NV2080_CTRL_NVLINK_GET_DEVICE_RECORD_METRIC_DATA_PARAMS_MESSAGE_ID (0x99U)
+
+typedef struct NV2080_CTRL_NVLINK_GET_DEVICE_RECORD_METRIC_DATA_PARAMS {
+    NV2080_CTRL_NVLINK_PRM_DATA MFDE;
+} NV2080_CTRL_NVLINK_GET_DEVICE_RECORD_METRIC_DATA_PARAMS;
 
 
 /* _ctrl2080nvlink_h_ */

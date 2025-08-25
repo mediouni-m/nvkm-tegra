@@ -177,7 +177,7 @@ deviceCtrlCmdHostGetCapsV2_SOC
     NV0080_CTRL_HOST_GET_CAPS_V2_PARAMS *pHostCapsParamsV2
 )
 {
-    portMemSet(pHostCapsParamsV2, '\0', sizeof(pHostCapsParamsV2));
+    portMemSet(pHostCapsParamsV2, '\0', sizeof(*pHostCapsParamsV2));
 
     return NV_OK;
 }
@@ -293,6 +293,8 @@ getBusInfos(OBJGPU *pGpu, NV2080_CTRL_BUS_INFO *pBusInfos, NvU32 busInfoListSize
     for (i = 0; i < busInfoListSize; i++)
     {
         NvBool bSendRpc = NV_FALSE;
+
+        NV_CHECK_OK_OR_RETURN(LEVEL_INFO, gpuValidateBusInfoIndex_HAL(pGpu, pBusInfos[i].index));
 
         switch (pBusInfos[i].index)
         {

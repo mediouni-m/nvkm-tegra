@@ -30,7 +30,6 @@
 #include "gpu/subdevice/generic_engine.h"
 #include "gpu/subdevice/subdevice.h"
 #include "gpu/mem_mgr/mem_mgr.h"
-#include "mem_mgr/fla_mem.h"
 
 #include "class/cl0000.h" // NV01_NULL_OBJECT
 
@@ -278,12 +277,6 @@ memMap_IMPL
     }
 
     bIsSysmem = (effectiveAddrSpace == ADDR_SYSMEM) || (effectiveAddrSpace == ADDR_EGM);
-
-    if (dynamicCast(pMemoryInfo, FlaMemory) != NULL)
-    {
-        NV_PRINTF(LEVEL_WARNING, "CPU mapping to FLA memory not allowed\n");
-        return NV_ERR_NOT_SUPPORTED;
-    }
 
     //
     // MEMDESC_FLAGS_MAP_SYSCOH_OVER_BAR1 indicates a special mapping type of HW registers,

@@ -169,12 +169,10 @@ namespace DisplayPort
             bool bDisableDownspread;
             bool bForceHeadShutdown;
             bool bDisableDscMaxBppLimit;
-            bool bApplyStuffDummySymbolsWAR;
             bool bForceHeadShutdownOnModeTransition;
             bool bDP2XPreferNonDSCForLowPClk;
             bool bSkipCableIdCheck;
             bool bAllocateManualTimeslots;
-            bool bSkipResetMSTMBeforeLt;
         }_WARFlags;
 
         _WARFlags WARFlags;
@@ -186,8 +184,6 @@ namespace DisplayPort
             unsigned maxLaneAtLowRate;  // Max lane count supported at RBR
             unsigned optimalLinkRate;   // Optimal link rate value to override
             unsigned optimalLaneCount;  // Optimal lane count value to override
-            bool     bStuffDummySymbolsFor128b132b;
-            bool     bStuffDummySymbolsFor8b10b;
         }_WARData;
 
         _WARData WARData;

@@ -183,10 +183,6 @@ RpcCtrlGrCtxswPreemptionBind       rpcCtrlGrCtxswPreemptionBind_STUB;  // TU10X,
 RpcCtrlAllocPmaStream              rpcCtrlAllocPmaStream_v1A_14;
 RpcCtrlAllocPmaStream              rpcCtrlAllocPmaStream_STUB;  // TU10X, GA100, GA102, GA103, GA104, GA106, GA107, AD102, AD103, AD104, AD106, AD107, GH10X, GB100, GB102, GB10B, GB110, GB112, GB202, GB203, GB205, GB206, GB207, GB20B, GB20C, T234D, T26XD
 
-                                               // RPC:CTRL_CMD_INTERNAL_GPU_CHECK_CTS_ID_VALID
-RpcCtrlCmdInternalGpuCheckCtsIdValid   rpcCtrlCmdInternalGpuCheckCtsIdValid_v2B_12;
-RpcCtrlCmdInternalGpuCheckCtsIdValid   rpcCtrlCmdInternalGpuCheckCtsIdValid_STUB;  // TU10X, GA100, GA102, GA103, GA104, GA106, GA107, AD102, AD103, AD104, AD106, AD107, GH10X, GB100, GB102, GB10B, GB110, GB112, GB202, GB203, GB205, GB206, GB207, GB20B, GB20C, T234D, T26XD
-
                                                // RPC:CTRL_CMD_GET_HS_CREDITS_MAPPING
 RpcCtrlCmdGetHsCreditsMapping      rpcCtrlCmdGetHsCreditsMapping_v29_0A;
 RpcCtrlCmdGetHsCreditsMapping      rpcCtrlCmdGetHsCreditsMapping_STUB;  // TU10X, GA100, GA102, GA103, GA104, GA106, GA107, AD102, AD103, AD104, AD106, AD107, GH10X, GB100, GB102, GB10B, GB110, GB112, GB202, GB203, GB205, GB206, GB207, GB20B, GB20C, T234D, T26XD
@@ -223,7 +219,6 @@ RpcCtrlGpuGetInfoV2                rpcCtrlGpuGetInfoV2_v2A_04;
 RpcCtrlGpuGetInfoV2                rpcCtrlGpuGetInfoV2_v2B_03;
 RpcCtrlGpuGetInfoV2                rpcCtrlGpuGetInfoV2_v2B_05;
 RpcCtrlGpuGetInfoV2                rpcCtrlGpuGetInfoV2_v2B_0C;
-RpcCtrlGpuGetInfoV2                rpcCtrlGpuGetInfoV2_v2B_13;
 RpcCtrlGpuGetInfoV2                rpcCtrlGpuGetInfoV2_STUB;  // TU10X, GA100, GA102, GA103, GA104, GA106, GA107, AD102, AD103, AD104, AD106, AD107, GH10X, GB100, GB102, GB10B, GB110, GB112, GB202, GB203, GB205, GB206, GB207, GB20B, GB20C, T234D, T26XD
 
                                                // RPC:CTRL_GET_HS_CREDITS
@@ -361,7 +356,6 @@ RpcCtrlDbgSetModeMmuGccDebug       rpcCtrlDbgSetModeMmuGccDebug_STUB;  // TU10X,
                                                // RPC:CTRL_GET_NVLINK_STATUS
 RpcCtrlGetNvlinkStatus             rpcCtrlGetNvlinkStatus_v23_04;
 RpcCtrlGetNvlinkStatus             rpcCtrlGetNvlinkStatus_v28_09;
-RpcCtrlGetNvlinkStatus             rpcCtrlGetNvlinkStatus_v2B_11;
 RpcCtrlGetNvlinkStatus             rpcCtrlGetNvlinkStatus_STUB;  // TU10X, GA100, GA102, GA103, GA104, GA106, GA107, AD102, AD103, AD104, AD106, AD107, GH10X, GB100, GB102, GB10B, GB110, GB112, GB202, GB203, GB205, GB206, GB207, GB20B, GB20C, T234D, T26XD
 
                                                // RPC:GET_STATIC_DATA
@@ -2889,57 +2883,6 @@ static void rpc_iGrp_ipVersions_Install_v2B_0F(IGRP_IP_VERSIONS_TABLE_INFO *pInf
 #endif // 
 }
 
-// No enabled chips use this variant provider
-static void rpc_iGrp_ipVersions_Install_v2B_11(IGRP_IP_VERSIONS_TABLE_INFO *pInfo)
-{
-#if 0
-
-    POBJGPU pGpu = pInfo->pGpu;
-    OBJRPC *pRpc = (OBJRPC *) pInfo->pDynamic;
-    RPC_HAL_IFACES *pRpcHal = &pRpc->_hal;
-
-    // avoid possible unused warnings
-    pGpu += 0;
-    pRpcHal += 0;
-
-
-#endif // 
-}
-
-// No enabled chips use this variant provider
-static void rpc_iGrp_ipVersions_Install_v2B_12(IGRP_IP_VERSIONS_TABLE_INFO *pInfo)
-{
-#if 0
-
-    POBJGPU pGpu = pInfo->pGpu;
-    OBJRPC *pRpc = (OBJRPC *) pInfo->pDynamic;
-    RPC_HAL_IFACES *pRpcHal = &pRpc->_hal;
-
-    // avoid possible unused warnings
-    pGpu += 0;
-    pRpcHal += 0;
-
-
-#endif // 
-}
-
-// No enabled chips use this variant provider
-static void rpc_iGrp_ipVersions_Install_v2B_13(IGRP_IP_VERSIONS_TABLE_INFO *pInfo)
-{
-#if 0
-
-    POBJGPU pGpu = pInfo->pGpu;
-    OBJRPC *pRpc = (OBJRPC *) pInfo->pDynamic;
-    RPC_HAL_IFACES *pRpcHal = &pRpc->_hal;
-
-    // avoid possible unused warnings
-    pGpu += 0;
-    pRpcHal += 0;
-
-
-#endif // 
-}
-
 
 
 
@@ -3044,8 +2987,6 @@ static NV_STATUS rpc_iGrp_ipVersions_Wrapup(IGRP_IP_VERSIONS_TABLE_INFO *pInfo)
        pRpcHal->rpcCtrlGrCtxswPreemptionBind = rpcCtrlGrCtxswPreemptionBind_v28_07;
     if (IsIPVersionInRange(pRpc, 0x1A140000, 0xFFFFFFFF))
        pRpcHal->rpcCtrlAllocPmaStream = rpcCtrlAllocPmaStream_v1A_14;
-    if (IsIPVersionInRange(pRpc, 0x2B120000, 0xFFFFFFFF))
-       pRpcHal->rpcCtrlCmdInternalGpuCheckCtsIdValid = rpcCtrlCmdInternalGpuCheckCtsIdValid_v2B_12;
     if (IsIPVersionInRange(pRpc, 0x290A0000, 0xFFFFFFFF))
        pRpcHal->rpcCtrlCmdGetHsCreditsMapping = rpcCtrlCmdGetHsCreditsMapping_v29_0A;
     if (IsIPVersionInRange(pRpc, 0x29070000, 0xFFFFFFFF))
@@ -3072,10 +3013,8 @@ static NV_STATUS rpc_iGrp_ipVersions_Wrapup(IGRP_IP_VERSIONS_TABLE_INFO *pInfo)
        pRpcHal->rpcCtrlGpuGetInfoV2 = rpcCtrlGpuGetInfoV2_v2B_03;
     if (IsIPVersionInRange(pRpc, 0x2B050000, 0x2B0BFFFF))
        pRpcHal->rpcCtrlGpuGetInfoV2 = rpcCtrlGpuGetInfoV2_v2B_05;
-    if (IsIPVersionInRange(pRpc, 0x2B0C0000, 0x2B12FFFF))
+    if (IsIPVersionInRange(pRpc, 0x2B0C0000, 0xFFFFFFFF))
        pRpcHal->rpcCtrlGpuGetInfoV2 = rpcCtrlGpuGetInfoV2_v2B_0C;
-    if (IsIPVersionInRange(pRpc, 0x2B130000, 0xFFFFFFFF))
-       pRpcHal->rpcCtrlGpuGetInfoV2 = rpcCtrlGpuGetInfoV2_v2B_13;
     if (IsIPVersionInRange(pRpc, 0x21080000, 0xFFFFFFFF))
        pRpcHal->rpcCtrlGetHsCredits = rpcCtrlGetHsCredits_v21_08;
     if (IsIPVersionInRange(pRpc, 0x1A0E0000, 0xFFFFFFFF))
@@ -3144,10 +3083,8 @@ static NV_STATUS rpc_iGrp_ipVersions_Wrapup(IGRP_IP_VERSIONS_TABLE_INFO *pInfo)
        pRpcHal->rpcCtrlDbgSetModeMmuGccDebug = rpcCtrlDbgSetModeMmuGccDebug_v2A_05;
     if (IsIPVersionInRange(pRpc, 0x23040000, 0x2808FFFF))
        pRpcHal->rpcCtrlGetNvlinkStatus = rpcCtrlGetNvlinkStatus_v23_04;
-    if (IsIPVersionInRange(pRpc, 0x28090000, 0x2B10FFFF))
+    if (IsIPVersionInRange(pRpc, 0x28090000, 0xFFFFFFFF))
        pRpcHal->rpcCtrlGetNvlinkStatus = rpcCtrlGetNvlinkStatus_v28_09;
-    if (IsIPVersionInRange(pRpc, 0x2B110000, 0xFFFFFFFF))
-       pRpcHal->rpcCtrlGetNvlinkStatus = rpcCtrlGetNvlinkStatus_v2B_11;
     if (IsIPVersionInRange(pRpc, 0x250E0000, 0x2700FFFF))
        pRpcHal->rpcGetStaticData = rpcGetStaticData_v25_0E;
     if (IsIPVersionInRange(pRpc, 0x27010000, 0xFFFFFFFF))
@@ -3372,7 +3309,6 @@ static NV_STATUS rpc_iGrp_ipVersions_Wrapup(IGRP_IP_VERSIONS_TABLE_INFO *pInfo)
     _RPC_HAL_VERIFY_INTERFACE(pRpcHal->rpcCtrlCmdGetChipletHsCreditPool);
     _RPC_HAL_VERIFY_INTERFACE(pRpcHal->rpcCtrlGrCtxswPreemptionBind);
     _RPC_HAL_VERIFY_INTERFACE(pRpcHal->rpcCtrlAllocPmaStream);
-    _RPC_HAL_VERIFY_INTERFACE(pRpcHal->rpcCtrlCmdInternalGpuCheckCtsIdValid);
     _RPC_HAL_VERIFY_INTERFACE(pRpcHal->rpcCtrlCmdGetHsCreditsMapping);
     _RPC_HAL_VERIFY_INTERFACE(pRpcHal->rpcCtrlReleaseHes);
     _RPC_HAL_VERIFY_INTERFACE(pRpcHal->rpcCtrlReserveHwpmLegacy);
@@ -3876,15 +3812,6 @@ static NV_STATUS rpc_iGrp_ipVersions_getInfo(IGRP_IP_VERSIONS_TABLE_INFO *pInfo)
     static const IGRP_IP_VERSION_RANGE  RPC_IGRP_IP_VERSIONS_RANGES_v2B_0F[] = {
         { 0x2B0F0000, 0xFFFFFFFF, },          // 
     };
-    static const IGRP_IP_VERSION_RANGE  RPC_IGRP_IP_VERSIONS_RANGES_v2B_11[] = {
-        { 0x2B110000, 0xFFFFFFFF, },          // 
-    };
-    static const IGRP_IP_VERSION_RANGE  RPC_IGRP_IP_VERSIONS_RANGES_v2B_12[] = {
-        { 0x2B120000, 0xFFFFFFFF, },          // 
-    };
-    static const IGRP_IP_VERSION_RANGE  RPC_IGRP_IP_VERSIONS_RANGES_v2B_13[] = {
-        { 0x2B130000, 0xFFFFFFFF, },          // 
-    };
 
 #define _RPC_HAL_IGRP_ENTRY_INIT(v) \
     { RPC_IGRP_IP_VERSIONS_RANGES_##v, NV_ARRAY_ELEMENTS(RPC_IGRP_IP_VERSIONS_RANGES_##v), rpc_iGrp_ipVersions_Install_##v, }
@@ -4021,9 +3948,6 @@ static NV_STATUS rpc_iGrp_ipVersions_getInfo(IGRP_IP_VERSIONS_TABLE_INFO *pInfo)
         _RPC_HAL_IGRP_ENTRY_INIT(v2B_0D),               // 
         _RPC_HAL_IGRP_ENTRY_INIT(v2B_0E),               // 
         _RPC_HAL_IGRP_ENTRY_INIT(v2B_0F),               // 
-        _RPC_HAL_IGRP_ENTRY_INIT(v2B_11),               // 
-        _RPC_HAL_IGRP_ENTRY_INIT(v2B_12),               // 
-        _RPC_HAL_IGRP_ENTRY_INIT(v2B_13),               // 
     };
 
 #undef _RPC_HAL_IGRP_ENTRY_INIT
@@ -4090,7 +4014,6 @@ static void rpcHalIfacesSetup_TU102(RPC_HAL_IFACES *pRpcHal)
         rpcCtrlCmdGetChipletHsCreditPool_STUB,   // rpcCtrlCmdGetChipletHsCreditPool
         rpcCtrlGrCtxswPreemptionBind_STUB,       // rpcCtrlGrCtxswPreemptionBind
         rpcCtrlAllocPmaStream_STUB,              // rpcCtrlAllocPmaStream
-        rpcCtrlCmdInternalGpuCheckCtsIdValid_STUB,   // rpcCtrlCmdInternalGpuCheckCtsIdValid
         rpcCtrlCmdGetHsCreditsMapping_STUB,      // rpcCtrlCmdGetHsCreditsMapping
         rpcCtrlReleaseHes_STUB,                  // rpcCtrlReleaseHes
         rpcCtrlReserveHwpmLegacy_STUB,           // rpcCtrlReserveHwpmLegacy
@@ -4291,7 +4214,6 @@ static void rpcHalIfacesSetup_GA100(RPC_HAL_IFACES *pRpcHal)
         rpcCtrlCmdGetChipletHsCreditPool_STUB,   // rpcCtrlCmdGetChipletHsCreditPool
         rpcCtrlGrCtxswPreemptionBind_STUB,       // rpcCtrlGrCtxswPreemptionBind
         rpcCtrlAllocPmaStream_STUB,              // rpcCtrlAllocPmaStream
-        rpcCtrlCmdInternalGpuCheckCtsIdValid_STUB,   // rpcCtrlCmdInternalGpuCheckCtsIdValid
         rpcCtrlCmdGetHsCreditsMapping_STUB,      // rpcCtrlCmdGetHsCreditsMapping
         rpcCtrlReleaseHes_STUB,                  // rpcCtrlReleaseHes
         rpcCtrlReserveHwpmLegacy_STUB,           // rpcCtrlReserveHwpmLegacy
@@ -4504,7 +4426,6 @@ static void rpcHalIfacesSetup_AD102(RPC_HAL_IFACES *pRpcHal)
         rpcCtrlCmdGetChipletHsCreditPool_STUB,   // rpcCtrlCmdGetChipletHsCreditPool
         rpcCtrlGrCtxswPreemptionBind_STUB,       // rpcCtrlGrCtxswPreemptionBind
         rpcCtrlAllocPmaStream_STUB,              // rpcCtrlAllocPmaStream
-        rpcCtrlCmdInternalGpuCheckCtsIdValid_STUB,   // rpcCtrlCmdInternalGpuCheckCtsIdValid
         rpcCtrlCmdGetHsCreditsMapping_STUB,      // rpcCtrlCmdGetHsCreditsMapping
         rpcCtrlReleaseHes_STUB,                  // rpcCtrlReleaseHes
         rpcCtrlReserveHwpmLegacy_STUB,           // rpcCtrlReserveHwpmLegacy
@@ -4705,7 +4626,6 @@ static void rpcHalIfacesSetup_GH100(RPC_HAL_IFACES *pRpcHal)
         rpcCtrlCmdGetChipletHsCreditPool_STUB,   // rpcCtrlCmdGetChipletHsCreditPool
         rpcCtrlGrCtxswPreemptionBind_STUB,       // rpcCtrlGrCtxswPreemptionBind
         rpcCtrlAllocPmaStream_STUB,              // rpcCtrlAllocPmaStream
-        rpcCtrlCmdInternalGpuCheckCtsIdValid_STUB,   // rpcCtrlCmdInternalGpuCheckCtsIdValid
         rpcCtrlCmdGetHsCreditsMapping_STUB,      // rpcCtrlCmdGetHsCreditsMapping
         rpcCtrlReleaseHes_STUB,                  // rpcCtrlReleaseHes
         rpcCtrlReserveHwpmLegacy_STUB,           // rpcCtrlReserveHwpmLegacy
@@ -4870,7 +4790,6 @@ static void rpcHalIfacesSetup_GB100(RPC_HAL_IFACES *pRpcHal)
         rpcCtrlCmdGetChipletHsCreditPool_STUB,   // rpcCtrlCmdGetChipletHsCreditPool
         rpcCtrlGrCtxswPreemptionBind_STUB,       // rpcCtrlGrCtxswPreemptionBind
         rpcCtrlAllocPmaStream_STUB,              // rpcCtrlAllocPmaStream
-        rpcCtrlCmdInternalGpuCheckCtsIdValid_STUB,   // rpcCtrlCmdInternalGpuCheckCtsIdValid
         rpcCtrlCmdGetHsCreditsMapping_STUB,      // rpcCtrlCmdGetHsCreditsMapping
         rpcCtrlReleaseHes_STUB,                  // rpcCtrlReleaseHes
         rpcCtrlReserveHwpmLegacy_STUB,           // rpcCtrlReserveHwpmLegacy
@@ -5071,7 +4990,6 @@ static void rpcHalIfacesSetup_GB202(RPC_HAL_IFACES *pRpcHal)
         rpcCtrlCmdGetChipletHsCreditPool_STUB,   // rpcCtrlCmdGetChipletHsCreditPool
         rpcCtrlGrCtxswPreemptionBind_STUB,       // rpcCtrlGrCtxswPreemptionBind
         rpcCtrlAllocPmaStream_STUB,              // rpcCtrlAllocPmaStream
-        rpcCtrlCmdInternalGpuCheckCtsIdValid_STUB,   // rpcCtrlCmdInternalGpuCheckCtsIdValid
         rpcCtrlCmdGetHsCreditsMapping_STUB,      // rpcCtrlCmdGetHsCreditsMapping
         rpcCtrlReleaseHes_STUB,                  // rpcCtrlReleaseHes
         rpcCtrlReserveHwpmLegacy_STUB,           // rpcCtrlReserveHwpmLegacy
@@ -5290,7 +5208,6 @@ static void rpcHalIfacesSetup_T234D(RPC_HAL_IFACES *pRpcHal)
         rpcCtrlCmdGetChipletHsCreditPool_STUB,   // rpcCtrlCmdGetChipletHsCreditPool
         rpcCtrlGrCtxswPreemptionBind_STUB,       // rpcCtrlGrCtxswPreemptionBind
         rpcCtrlAllocPmaStream_STUB,              // rpcCtrlAllocPmaStream
-        rpcCtrlCmdInternalGpuCheckCtsIdValid_STUB,   // rpcCtrlCmdInternalGpuCheckCtsIdValid
         rpcCtrlCmdGetHsCreditsMapping_STUB,      // rpcCtrlCmdGetHsCreditsMapping
         rpcCtrlReleaseHes_STUB,                  // rpcCtrlReleaseHes
         rpcCtrlReserveHwpmLegacy_STUB,           // rpcCtrlReserveHwpmLegacy
@@ -5455,7 +5372,6 @@ static void rpcHalIfacesSetup_T264D(RPC_HAL_IFACES *pRpcHal)
         rpcCtrlCmdGetChipletHsCreditPool_STUB,   // rpcCtrlCmdGetChipletHsCreditPool
         rpcCtrlGrCtxswPreemptionBind_STUB,       // rpcCtrlGrCtxswPreemptionBind
         rpcCtrlAllocPmaStream_STUB,              // rpcCtrlAllocPmaStream
-        rpcCtrlCmdInternalGpuCheckCtsIdValid_STUB,   // rpcCtrlCmdInternalGpuCheckCtsIdValid
         rpcCtrlCmdGetHsCreditsMapping_STUB,      // rpcCtrlCmdGetHsCreditsMapping
         rpcCtrlReleaseHes_STUB,                  // rpcCtrlReleaseHes
         rpcCtrlReserveHwpmLegacy_STUB,           // rpcCtrlReserveHwpmLegacy

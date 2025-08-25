@@ -220,20 +220,9 @@ kbusCreateP2PMappingForNvlink_GP100
     // Set the default RM mapping if peer id's are not explicitly provided
     if (*peer0 == BUS_INVALID_PEER || *peer1 == BUS_INVALID_PEER)
     {
-        if (bLoopback && !bEgmPeer)
+        if (bLoopback && !bEgmPeer && pKernelBus0->p2pMapSpecifyId)
         {
-            if (pKernelBus0->p2pMapSpecifyId)
-            {
-                *peer0 = *peer1 = pKernelBus0->p2pMapPeerId;
-            }
-            else
-            {
-                // If no static mapping is found, set peer id as 0 for loopback
-                *peer0 = *peer1 = 0;
-                NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
-                                      kbusReserveP2PPeerIds_HAL(pGpu0, pKernelBus0, NVBIT(0)));
-            }
-
+            *peer0 = *peer1 = pKernelBus0->p2pMapPeerId;
         }
         else
         {
@@ -245,11 +234,8 @@ kbusCreateP2PMappingForNvlink_GP100
                 return status;
             }
 
-            // EGM loopback
             if (bLoopback)
             {
-                // The loopback check here becomes true only in the EGM case
-                NV_ASSERT_OR_RETURN(bEgmPeer, NV_ERR_INVALID_STATE);
                 *peer1 = *peer0;
             }
             else

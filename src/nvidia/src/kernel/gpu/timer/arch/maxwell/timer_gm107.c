@@ -79,9 +79,6 @@ tmrSetCurrentTime_GM107
     GPU_REG_WR32(pGpu, NV_PTIMER_TIME_1, NvU64_HI32(ns));
     GPU_REG_WR32(pGpu, NV_PTIMER_TIME_0, NvU64_LO32(ns));
 
-    // Mark that time has been initialized
-    pTmr->bInitialized = NV_TRUE;
-
     return NV_OK;
 }
 

@@ -53,9 +53,9 @@ subdeviceCtrlCmdNvlinkGetErrorRecoveries_IMPL
                                      kmigmgrIsMIGNvlinkP2PSupported(pGpu, pKernelMIGManager));
     NV_STATUS  status  = NV_OK;
     NvU32      i;
-    NV2080_NVLINK_BIT_VECTOR localLinkMask;
-    NV2080_NVLINK_BIT_VECTOR enabledLinkMask;
-    NV2080_NVLINK_BIT_VECTOR matchingLinkMask;
+    NVLINK_BIT_VECTOR localLinkMask;
+    NVLINK_BIT_VECTOR enabledLinkMask;
+    NVLINK_BIT_VECTOR matchingLinkMask;
     NvU64 links = 0;
 
     if ((pKernelNvlink == NULL) || !bMIGNvLinkP2PSupported)
@@ -114,9 +114,9 @@ subdeviceCtrlCmdNvlinkSetPowerState_IMPL
     NvBool bMIGNvLinkP2PSupported = ((pKernelMIGManager != NULL) &&
                                      kmigmgrIsMIGNvlinkP2PSupported(pGpu, pKernelMIGManager));
     NV_STATUS status  = NV_OK;
-    NV2080_NVLINK_BIT_VECTOR localLinkMask;
-    NV2080_NVLINK_BIT_VECTOR enabledLinkMask;
-    NV2080_NVLINK_BIT_VECTOR matchingLinkMask;
+    NVLINK_BIT_VECTOR localLinkMask;
+    NVLINK_BIT_VECTOR enabledLinkMask;
+    NVLINK_BIT_VECTOR matchingLinkMask;
     NvU64 tmpLinkMask;
     NvU64 links;
 

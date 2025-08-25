@@ -1102,8 +1102,7 @@ kbusGetNvlinkP2PPeerId_GA100
     }
     //
     // Peer ID 0 is used for the following use-cases:
-    //     1. If the GPU is connected to itself through NVLink (loopback)
-    //     2. If the GPU is connected to the other GPU through NVSwitch
+    //     1. If the GPU is connected to the other GPU through NVSwitch
     //
     // On NVSwitch systems, peer ID 0 might not be available only if:
     //     1. PCIe P2P is allowed along with NVLink P2P on NVSWitch systems
@@ -1111,7 +1110,7 @@ kbusGetNvlinkP2PPeerId_GA100
     //   None of the above hold true currently
     //
     else
-    if ((pGpu0 == pGpu1) || knvlinkIsGpuConnectedToNvswitch(pGpu0, pKernelNvlink0))
+    if (knvlinkIsGpuConnectedToNvswitch(pGpu0, pKernelNvlink0))
     {
         *nvlinkPeer = 0;
 

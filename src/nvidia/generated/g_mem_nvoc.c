@@ -95,19 +95,17 @@ const struct NVOC_CLASS_DEF __nvoc_class_def_Memory =
     /*pExportInfo=*/        &__nvoc_export_info__Memory
 };
 
-// By default, all exported methods are enabled.
 #if !defined(NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG)
 #define NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(x)      (0)
 #endif
 
-// Exported method array
 static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_Memory[] = 
 {
     {               /*  [0] */
 #if NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x4u)
         /*pFunc=*/      (void (*)(void)) NULL,
 #else
-        /*pFunc=*/      (void (*)(void)) &memCtrlCmdGetSurfacePhysAttrLvm_IMPL,
+        /*pFunc=*/      (void (*)(void)) memCtrlCmdGetSurfacePhysAttrLvm_IMPL,
 #endif // NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x4u)
         /*flags=*/      0x4u,
         /*accessRight=*/0x0u,
@@ -122,7 +120,7 @@ static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_Memory[]
 #if NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
         /*pFunc=*/      (void (*)(void)) NULL,
 #else
-        /*pFunc=*/      (void (*)(void)) &memCtrlCmdGetSurfaceInfoLvm_IMPL,
+        /*pFunc=*/      (void (*)(void)) memCtrlCmdGetSurfaceInfoLvm_IMPL,
 #endif // NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
         /*flags=*/      0x8u,
         /*accessRight=*/0x0u,
@@ -137,7 +135,7 @@ static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_Memory[]
 #if NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x10208u)
         /*pFunc=*/      (void (*)(void)) NULL,
 #else
-        /*pFunc=*/      (void (*)(void)) &memCtrlCmdGetSurfaceCompressionCoverageLvm_IMPL,
+        /*pFunc=*/      (void (*)(void)) memCtrlCmdGetSurfaceCompressionCoverageLvm_IMPL,
 #endif // NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x10208u)
         /*flags=*/      0x10208u,
         /*accessRight=*/0x0u,
@@ -152,7 +150,7 @@ static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_Memory[]
 #if NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
         /*pFunc=*/      (void (*)(void)) NULL,
 #else
-        /*pFunc=*/      (void (*)(void)) &memCtrlCmdSurfaceFlushGpuCache_IMPL,
+        /*pFunc=*/      (void (*)(void)) memCtrlCmdSurfaceFlushGpuCache_IMPL,
 #endif // NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
         /*flags=*/      0x8u,
         /*accessRight=*/0x0u,
@@ -167,7 +165,7 @@ static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_Memory[]
 #if NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
         /*pFunc=*/      (void (*)(void)) NULL,
 #else
-        /*pFunc=*/      (void (*)(void)) &memCtrlCmdGetMemPageSize_IMPL,
+        /*pFunc=*/      (void (*)(void)) memCtrlCmdGetMemPageSize_IMPL,
 #endif // NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
         /*flags=*/      0x8u,
         /*accessRight=*/0x0u,
@@ -182,7 +180,7 @@ static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_Memory[]
 #if NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
         /*pFunc=*/      (void (*)(void)) NULL,
 #else
-        /*pFunc=*/      (void (*)(void)) &memCtrlCmdSetTag_IMPL,
+        /*pFunc=*/      (void (*)(void)) memCtrlCmdSetTag_IMPL,
 #endif // NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
         /*flags=*/      0x8u,
         /*accessRight=*/0x0u,
@@ -197,7 +195,7 @@ static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_Memory[]
 #if NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
         /*pFunc=*/      (void (*)(void)) NULL,
 #else
-        /*pFunc=*/      (void (*)(void)) &memCtrlCmdGetTag_IMPL,
+        /*pFunc=*/      (void (*)(void)) memCtrlCmdGetTag_IMPL,
 #endif // NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
         /*flags=*/      0x8u,
         /*accessRight=*/0x0u,
@@ -212,7 +210,7 @@ static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_Memory[]
 #if NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x0u)
         /*pFunc=*/      (void (*)(void)) NULL,
 #else
-        /*pFunc=*/      (void (*)(void)) &memCtrlCmdMapMemoryForGpuAccess_IMPL,
+        /*pFunc=*/      (void (*)(void)) memCtrlCmdMapMemoryForGpuAccess_IMPL,
 #endif // NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x0u)
         /*flags=*/      0x0u,
         /*accessRight=*/0x0u,
@@ -227,7 +225,7 @@ static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_Memory[]
 #if NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x0u)
         /*pFunc=*/      (void (*)(void)) NULL,
 #else
-        /*pFunc=*/      (void (*)(void)) &memCtrlCmdUnmapMemoryForGpuAccess_IMPL,
+        /*pFunc=*/      (void (*)(void)) memCtrlCmdUnmapMemoryForGpuAccess_IMPL,
 #endif // NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x0u)
         /*flags=*/      0x0u,
         /*accessRight=*/0x0u,
@@ -238,6 +236,7 @@ static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_Memory[]
         /*func=*/       "memCtrlCmdUnmapMemoryForGpuAccess"
 #endif
     },
+
 };
 
 
@@ -456,7 +455,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__Memory =
     /*pExportEntries=*/ __nvoc_exported_method_def_Memory
 };
 
-void __nvoc_memDestruct(Memory*);
 void __nvoc_dtor_RmResource(RmResource*);
 void __nvoc_dtor_Memory(Memory *pThis) {
     __nvoc_memDestruct(pThis);
@@ -490,11 +488,58 @@ __nvoc_ctor_Memory_exit:
 // Vtable initialization
 static void __nvoc_init_funcTable_Memory_1(Memory *pThis) {
     PORT_UNREFERENCED_VARIABLE(pThis);
-} // End __nvoc_init_funcTable_Memory_1
+
+    // memCtrlCmdGetSurfaceCompressionCoverageLvm -- exported (id=0x410112)
+#if !NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x10208u)
+    pThis->__memCtrlCmdGetSurfaceCompressionCoverageLvm__ = &memCtrlCmdGetSurfaceCompressionCoverageLvm_IMPL;
+#endif
+
+    // memCtrlCmdSurfaceFlushGpuCache -- exported (id=0x410116)
+#if !NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
+    pThis->__memCtrlCmdSurfaceFlushGpuCache__ = &memCtrlCmdSurfaceFlushGpuCache_IMPL;
+#endif
+
+    // memCtrlCmdGetMemPageSize -- exported (id=0x410118)
+#if !NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
+    pThis->__memCtrlCmdGetMemPageSize__ = &memCtrlCmdGetMemPageSize_IMPL;
+#endif
+
+    // memCtrlCmdSetTag -- exported (id=0x410120)
+#if !NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
+    pThis->__memCtrlCmdSetTag__ = &memCtrlCmdSetTag_IMPL;
+#endif
+
+    // memCtrlCmdGetTag -- exported (id=0x410121)
+#if !NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
+    pThis->__memCtrlCmdGetTag__ = &memCtrlCmdGetTag_IMPL;
+#endif
+
+    // memCtrlCmdGetSurfacePhysAttrLvm -- exported (id=0x410103)
+#if !NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x4u)
+    pThis->__memCtrlCmdGetSurfacePhysAttrLvm__ = &memCtrlCmdGetSurfacePhysAttrLvm_IMPL;
+#endif
+
+    // memCtrlCmdGetSurfaceInfoLvm -- exported (id=0x410110)
+#if !NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x8u)
+    pThis->__memCtrlCmdGetSurfaceInfoLvm__ = &memCtrlCmdGetSurfaceInfoLvm_IMPL;
+#endif
+
+    // memCtrlCmdMapMemoryForGpuAccess -- exported (id=0x410122)
+#if !NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x0u)
+    pThis->__memCtrlCmdMapMemoryForGpuAccess__ = &memCtrlCmdMapMemoryForGpuAccess_IMPL;
+#endif
+
+    // memCtrlCmdUnmapMemoryForGpuAccess -- exported (id=0x410153)
+#if !NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x0u)
+    pThis->__memCtrlCmdUnmapMemoryForGpuAccess__ = &memCtrlCmdUnmapMemoryForGpuAccess_IMPL;
+#endif
+} // End __nvoc_init_funcTable_Memory_1 with approximately 9 basic block(s).
 
 
-// Initialize vtable(s) for 26 virtual method(s).
+// Initialize vtable(s) for 35 virtual method(s).
 void __nvoc_init_funcTable_Memory(Memory *pThis) {
+
+    // Initialize vtable(s) with 9 per-object function pointer(s).
     __nvoc_init_funcTable_Memory_1(pThis);
 }
 

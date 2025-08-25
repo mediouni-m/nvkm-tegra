@@ -1100,7 +1100,10 @@ NV_STATUS kdispOptimizePerFrameOsCallbacks_IMPL
     //    
     kdispServiceAwakenIntr_HAL(pGpu, pKernelDisplay, pThreadState);
 
-    exVblankServiceHeadMask = kdispGetDeferredVblankHeadMask(pKernelDisplay);
+    if (!IS_GSP_CLIENT(pGpu))
+    {
+        exVblankServiceHeadMask = kdispGetDeferredVblankHeadMask(pKernelDisplay);
+    }
 
     for (head = 0; head < kdispGetNumHeads(pKernelDisplay); ++head)
     {
@@ -1132,8 +1135,11 @@ NV_STATUS kdispOptimizePerFrameOsCallbacks_IMPL
             VBLANKCALLBACK  *pCallback = NULL;
             NvBool dataValid = NV_FALSE;
 
-            // Keep track of which heads that we serviced
-            vblankServicedHeadMask |= NVBIT(head);
+            if (!IS_GSP_CLIENT(pGpu))
+            {
+                // Keep track of which heads that we serviced
+                vblankServicedHeadMask |= NVBIT(head);
+            }
 
             // Clear the intr if we were asked to
             if (clearIntr == NV_TRUE)
@@ -1180,7 +1186,7 @@ NV_STATUS kdispOptimizePerFrameOsCallbacks_IMPL
                 // RM callback above - aka osVblankCallback.pParm3.
                 //
 
-                if (pCallback->bIsVblankNotifyEnable)
+                if (pCallback->bIsVblankNotifyEnable && !pKernelDisplay->bIsPanelReplayEnabled)
                 {
                     osVblankCallback.pProc(osVblankCallback.pParm1, osVblankCallback.pParm2);
                 }
@@ -1282,7 +1288,8 @@ void kdispApplyAggressiveVblankHandlingWar_IMPL
             {
                 kdispServiceLowLatencyIntrs_HAL(pGpu, pKernelDisplay,
                                                 0,
-                                                VBLANK_STATE_PROCESS_ALL_CALLBACKS,
+                                                (VBLANK_STATE_PROCESS_IMMEDIATE |
+                                                VBLANK_STATE_PROCESS_ALL_CALLBACKS),
                                                 NULL /* threadstate */,
                                                 NULL /* vblankIntrServicedHeadMask */,
                                                 &pending);
@@ -1754,7 +1761,6 @@ done:
     if (bIsLowLatencyInterruptLine)
     {
         kdispIntrRetrigger_HAL(pGpu, pKernelDisplay, DISP_INTERRUPT_VECTOR_LOW_LATENCY, pThreadState);
-        intrReenableIntrMask(pGpu, pIntr);
     }
 
     return;

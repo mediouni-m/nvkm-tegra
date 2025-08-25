@@ -132,12 +132,7 @@ NV_STATUS __nvoc_objCreate_GpuArch(GpuArch**, Dynamic*, NvU32,
     __nvoc_objCreate_GpuArch((ppNewObj), staticCast((pParent), Dynamic), (createFlags), ChipHal_arch, ChipHal_impl, ChipHal_hidrev, TegraChipHal_tegraType, arg_chipArch, arg_chipImpl, arg_hidrev, arg_tegraType)
 
 
-// Wrapper macros for implementation functions
-NV_STATUS gpuarchConstruct_IMPL(struct GpuArch *arg_pGpuArch, NvU32 arg_chipArch, NvU32 arg_chipImpl, NvU32 arg_hidrev, TEGRA_CHIP_TYPE arg_tegraType);
-#define __nvoc_gpuarchConstruct(arg_pGpuArch, arg_chipArch, arg_chipImpl, arg_hidrev, arg_tegraType) gpuarchConstruct_IMPL(arg_pGpuArch, arg_chipArch, arg_chipImpl, arg_hidrev, arg_tegraType)
-
-
-// Wrapper macros for halified functions
+// Wrapper macros
 #define gpuarchGetSystemPhysAddrWidth_FNPTR(pGpuArch) pGpuArch->__gpuarchGetSystemPhysAddrWidth__
 #define gpuarchGetSystemPhysAddrWidth(pGpuArch) gpuarchGetSystemPhysAddrWidth_DISPATCH(pGpuArch)
 #define gpuarchGetSystemPhysAddrWidth_HAL(pGpuArch) gpuarchGetSystemPhysAddrWidth_DISPATCH(pGpuArch)
@@ -198,6 +193,9 @@ static inline NvBool gpuarchSupportsIgpuRg_491d52(struct GpuArch *pGpuArch) {
     return ((NvBool)(0 != 0));
 }
 
+NV_STATUS gpuarchConstruct_IMPL(struct GpuArch *arg_pGpuArch, NvU32 arg_chipArch, NvU32 arg_chipImpl, NvU32 arg_hidrev, TEGRA_CHIP_TYPE arg_tegraType);
+
+#define __nvoc_gpuarchConstruct(arg_pGpuArch, arg_chipArch, arg_chipImpl, arg_hidrev, arg_tegraType) gpuarchConstruct_IMPL(arg_pGpuArch, arg_chipArch, arg_chipImpl, arg_hidrev, arg_tegraType)
 #undef PRIVATE_FIELD
 
 

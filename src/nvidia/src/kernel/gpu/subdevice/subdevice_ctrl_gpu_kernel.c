@@ -39,7 +39,6 @@
 #include "gpu/bif/kernel_bif.h"
 #include "gpu/bus/kern_bus.h"
 #include "gpu/gsp/gsp_static_config.h"
-#include "gpu/gsp/kernel_gsp.h"
 #include "gpu/disp/kern_disp.h"
 #include "disp/nvfbc_session.h"
 #include "gpu/mmu/kern_gmmu.h"
@@ -527,19 +526,6 @@ getGpuInfos(Subdevice *pSubdevice, NV2080_CTRL_GPU_GET_INFO_V2_PARAMS *pParams, 
                 data = GPU_GET_MEMORY_MANAGER(pGpu)->bLocalizedMemorySupported;
                 break;
             }
-            case NV2080_CTRL_GPU_INFO_INDEX_COMPR_BIT_BACKING_COPY_TYPE:
-            {
-                MemoryManager *pMemoryManager = GPU_GET_MEMORY_MANAGER(pGpu);
-                if (!pMemoryManager->bUseVirtualCopyOnSuspend)
-                {
-                    data = NV2080_CTRL_GPU_INFO_INDEX_COMP_BIT_BACKING_COPY_TYPE_PHYSICAL;
-                }
-                else
-                {
-                    data = NV2080_CTRL_GPU_INFO_INDEX_COMP_BIT_BACKING_COPY_TYPE_VIRTUAL;
-                }
-                break;
-            }
             default:
             {
                 // Only forward to physical if we're in the HW-access-enabled control
@@ -612,30 +598,6 @@ subdeviceCtrlCmdGpuGetCachedInfo_IMPL
 )
 {
     return getGpuInfos(pSubdevice, pGpuInfoParams, NV_FALSE);
-}
-
-
-NV_STATUS
-subdeviceCtrlCmdGpuForceGspUnload_IMPL
-(
-    Subdevice *pSubdevice,
-    NV2080_CTRL_GPU_FORCE_GSP_UNLOAD_PARAMS *pGpuInfoParams
-)
-{
-    NV_STATUS  rmStatus = NV_OK;
-    OBJGPU    *pGpu = GPU_RES_GET_GPU(pSubdevice);
-    KernelGsp *pKernelGsp = GPU_GET_KERNEL_GSP(pGpu);
-
-    NV_CHECK_OR_RETURN(LEVEL_INFO, !IS_MIG_IN_USE(pGpu), NV_ERR_NOT_SUPPORTED);
-
-    NV_CHECK_OR_RETURN(LEVEL_INFO, IS_VGPU_GSP_PLUGIN_OFFLOAD_ENABLED(pGpu), NV_ERR_NOT_SUPPORTED);
-
-    // Call gsp unload now.
-    rmStatus = kgspUnloadRm(pGpu, pKernelGsp, KGSP_UNLOAD_MODE_NORMAL, GPU_STATE_FLAGS_FAST_UNLOAD);
-
-    pKernelGsp->bFatalError = NV_TRUE;
-
-    return rmStatus;;
 }
 
 static OBJHWBC *
@@ -3465,18 +3427,6 @@ subdeviceCtrlCmdGetGpuFabricProbeInfo_IMPL
                                    _INCORRECT_CONFIGURATION, _INSUFFICIENT_NVLINKS, healthMask);
     }
     else if (FLD_TEST_DRF(LINK, _INBAND_FABRIC_HEALTH_MASK, _INCORRECT_CONFIGURATION,
-                          _INCOMPATIBLE_GPU_FW, mask))
-    {
-        healthMask |= FLD_SET_DRF(2080, _CTRL_GPU_FABRIC_HEALTH_MASK,
-                                  _INCORRECT_CONFIGURATION, _INCOMPATIBLE_GPU_FW, healthMask);
-    }
-    else if (FLD_TEST_DRF(LINK, _INBAND_FABRIC_HEALTH_MASK, _INCORRECT_CONFIGURATION,
-                          _INVALID_LOCATION, mask))
-    {
-        healthMask |= FLD_SET_DRF(2080, _CTRL_GPU_FABRIC_HEALTH_MASK,
-                                  _INCORRECT_CONFIGURATION, _INVALID_LOCATION, healthMask);
-    }
-    else if (FLD_TEST_DRF(LINK, _INBAND_FABRIC_HEALTH_MASK, _INCORRECT_CONFIGURATION,
                           _NOT_SUPPORTED, mask))
     {
         healthMask |= FLD_SET_DRF(2080, _CTRL_GPU_FABRIC_HEALTH_MASK,
@@ -3504,29 +3454,23 @@ subdeviceCtrlCmdGetGpuFabricProbeInfo_IMPL
         {
             healthMask |= FLD_SET_DRF(2080, _CTRL_GPU_FABRIC_HEALTH_MASK, _ACCESS_TIMEOUT_RECOVERY,
                                       _TRUE, healthMask);
-            mask |= FLD_SET_DRF(LINK, _INBAND_FABRIC_HEALTH_MASK,
-                                _ACCESS_TIMEOUT_RECOVERY, _TRUE, mask);
         }
         else
         {
             healthMask |= FLD_SET_DRF(2080, _CTRL_GPU_FABRIC_HEALTH_MASK, _ACCESS_TIMEOUT_RECOVERY,
                                       _FALSE, healthMask);
-            mask |= FLD_SET_DRF(LINK, _INBAND_FABRIC_HEALTH_MASK,
-                                _ACCESS_TIMEOUT_RECOVERY, _FALSE, mask);
         }
     }
     else
     {
         healthMask |= FLD_SET_DRF(2080, _CTRL_GPU_FABRIC_HEALTH_MASK, _ACCESS_TIMEOUT_RECOVERY,
                                   _NOT_SUPPORTED, healthMask);
-        mask |= FLD_SET_DRF(LINK, _INBAND_FABRIC_HEALTH_MASK,
-                                _ACCESS_TIMEOUT_RECOVERY, _NOT_SUPPORTED, mask);
     }
 
     pParams->fabricHealthMask = healthMask;
 
     pParams->fabricHealthSummary =
-        _convertGpuFabricProbeHealthSummary(nvlinkGetFabricHealthSummary(mask));
+        _convertGpuFabricProbeHealthSummary(nvlinkGetFabricHealthSummary(healthMask));
 
     return NV_OK;
 }
@@ -3797,7 +3741,8 @@ subdeviceCtrlCmdGpuRpcGspTest_IMPL
         CALL_CONTEXT *pCallContext  = resservGetTlsCallContext();
         RmCtrlParams *pRmCtrlParams = pCallContext->pControlParams;
         pParams->startTimestamp = osGetTimestamp();
-        if (pParams->test == NV2080_CTRL_GPU_RPC_GSP_TEST_SERIALIZED_INTEGRITY)
+        if ((pParams->test == NV2080_CTRL_GPU_RPC_GSP_TEST_SERIALIZED_INTEGRITY) ||
+            (pParams->test == NV2080_CTRL_GPU_RPC_GSP_TEST_SERIALIZED_NOP))
         {
             NV_RM_RPC_CONTROL(pGpu,
                         pRmCtrlParams->hClient,
@@ -3826,15 +3771,20 @@ subdeviceCtrlCmdGpuRpcGspTest_IMPL
         return status;
     }
 
-    for (NvU32 i = 0; i < pParams->dataSize; i++)
+    if (pParams->test == NV2080_CTRL_GPU_RPC_GSP_TEST_SERIALIZED_INTEGRITY)
     {
-        if (data[i] != i * 2) {
-            status = NV_ERR_INVALID_DATA;
-            NV_PRINTF(LEVEL_ERROR, "RPC TEST: mismatch in input data, expected %u, received %u\n", i * 2, data[i]);
+        for (NvU32 i = 0; i < pParams->dataSize; i++)
+        {
+            if (data[i] != i * 2) {
+                status = NV_ERR_INVALID_DATA;
+                NV_PRINTF(LEVEL_ERROR, "RPC TEST: mismatch in input data, expected %u, received %u\n", i * 2, data[i]);
+            }
+            data[i] = i * 3;
         }
-        data[i] = i * 3;
+        return status;
     }
-    return status;
+
+    return NV_OK;
 }
 
 /*
@@ -4264,3 +4214,4 @@ subdeviceCtrlCmdThermalSystemExecuteV2_IMPL(Subdevice *pSubdevice,
     return status;
 
 }
+

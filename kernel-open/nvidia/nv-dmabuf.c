@@ -676,6 +676,20 @@ failed:
     return status;
 }
 
+static inline unsigned long
+nv_dma_buf_get_dev_attrs(
+    struct device *dev
+)
+{
+    unsigned long dev_attrs = 0;
+
+#if defined(NV_DMA_ATTR_SKIP_CPU_SYNC_PRESENT)
+    dev_attrs |= DMA_ATTR_SKIP_CPU_SYNC;
+#endif // defined(NV_DMA_ATTR_SKIP_CPU_SYNC_PRESENT)
+
+    return dev_attrs;
+}
+
 static void
 nv_dma_buf_unmap_pages(
     struct device *dev,
@@ -688,7 +702,7 @@ nv_dma_buf_unmap_pages(
         return;
     }
 
-    dma_unmap_sg_attrs(dev, sgt->sgl, sgt->nents, DMA_BIDIRECTIONAL, DMA_ATTR_SKIP_CPU_SYNC);
+    dma_unmap_sg_attrs(dev, sgt->sgl, sgt->nents, DMA_BIDIRECTIONAL, nv_dma_buf_get_dev_attrs(dev));
 }
 
 static void
@@ -813,7 +827,7 @@ nv_dma_buf_map_pages (
     WARN_ON(sg != NULL);
 
     // DMA map the sg_table
-    rc = dma_map_sg_attrs(dev, sgt->sgl, sgt->orig_nents, DMA_BIDIRECTIONAL, DMA_ATTR_SKIP_CPU_SYNC);
+    rc = dma_map_sg_attrs(dev, sgt->sgl, sgt->orig_nents, DMA_BIDIRECTIONAL, nv_dma_buf_get_dev_attrs(dev));
     if (rc <= 0)
     {
         goto free_table;
@@ -872,13 +886,12 @@ nv_dma_buf_map_pfns (
 
         for (index = 0; index < range_count; index++)
         {
-            NvU64 phys_addr = priv->handles[i].memArea.pRanges[index].start;
+            NvU64 dma_addr = priv->handles[i].memArea.pRanges[index].start;
             NvU64 dma_len  = priv->handles[i].memArea.pRanges[index].size;
 
             // Break the scatterlist into dma_max_seg_size chunks
             while(dma_len != 0)
             {
-                NvU64 dma_addr = phys_addr;
                 NvU32 sg_len = NV_MIN(dma_len, dma_max_seg_size);
 
                 if (sg == NULL)
@@ -908,7 +921,7 @@ nv_dma_buf_map_pfns (
                 sg_set_page(sg, NULL, sg_len, 0);
                 sg_dma_address(sg) = (dma_addr_t) dma_addr;
                 sg_dma_len(sg) = sg_len;
-                phys_addr += sg_len;
+                dma_addr += sg_len;
                 dma_len -= sg_len;
                 mapped_nents++;
                 sg = sg_next(sg);

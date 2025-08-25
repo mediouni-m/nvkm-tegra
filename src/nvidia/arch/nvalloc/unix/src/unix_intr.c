@@ -50,7 +50,6 @@ static NV_STATUS _osIsrIntrMask_GpusUnlocked(OBJGPU *pGpu, THREAD_STATE_NODE *pT
     MC_ENGINE_BITVECTOR intrPending, intrEngMask;
     NvU32 vblankIntrServicedHeadMask = 0;
     KernelDisplay *pKernelDisplay = GPU_GET_KERNEL_DISPLAY(pGpu);
-    NvBool bFailedLockAcquire = NV_FALSE;
 
     if (gpuIsGpuFullPower(pGpu) == NV_FALSE)
     {
@@ -106,7 +105,6 @@ static NV_STATUS _osIsrIntrMask_GpusUnlocked(OBJGPU *pGpu, THREAD_STATE_NODE *pT
             // has the lock
             //
             rmStatus = NV_OK;
-            bFailedLockAcquire = NV_TRUE;
         }
 
         //
@@ -125,10 +123,9 @@ static NV_STATUS _osIsrIntrMask_GpusUnlocked(OBJGPU *pGpu, THREAD_STATE_NODE *pT
 
             //
             // Only disp interrupt remains in INTR_MASK
-            // Don't re-mask it if we have an entirely separate interrupt line, unless we have lost the race above.
+            // Don't re-mask it if we have an entirely separate interrupt line
             //
-            if (( pKernelDisplay->getProperty(pKernelDisplay, PDB_PROP_KDISP_HAS_SEPARATE_LOW_LATENCY_LINE) && bitVectorTest(&intrPending, MC_ENGINE_IDX_DISP_LOW) && bFailedLockAcquire) ||
-                (!pKernelDisplay->getProperty(pKernelDisplay, PDB_PROP_KDISP_HAS_SEPARATE_LOW_LATENCY_LINE) && bitVectorTest(&intrPending, MC_ENGINE_IDX_DISP)))
+            if (!pKernelDisplay->getProperty(pKernelDisplay, PDB_PROP_KDISP_HAS_SEPARATE_LOW_LATENCY_LINE) && bitVectorTest(&intrPending, MC_ENGINE_IDX_DISP))
             {
                 NvU32 intrMaskFlags;
                 NvU64 oldIrql;

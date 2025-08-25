@@ -1242,12 +1242,7 @@ DSC_ValidatePPSData(DSCPPSDATA *pPps)
     RANGE_CHECK("nsl_bpg_offset", out->nsl_bpg_offset, 0, 65535);
     RANGE_CHECK("slice_bpg_offset", out->slice_bpg_offset, 0, 65535);
     RANGE_CHECK("initial_dec_delay", out->initial_dec_delay, 0, 65535);
-    // check if rc_model_size is non zero
-    if (out->rc_model_size)
-    {
-        RANGE_CHECK("final_offset", out->final_offset, 0, out->rc_model_size - 1);
-
-    }
+    RANGE_CHECK("final_offset", out->final_offset, 0, out->rc_model_size-1);
     RANGE_CHECK("scale_increment_interval", out->scale_increment_interval, 0, 65535);
     RANGE_CHECK("scale_decrement_interval", out->scale_decrement_interval, 1, 4095);
 
@@ -2817,7 +2812,7 @@ DSC_GeneratePPS
                  ((pWARData->dpData.dpMode == DSC_DP_MST) || 
                   pWARData->dpData.bIs128b132bChannelCoding)))
             {
-                eff_bpp = _calculateEffectiveBppForDSC(pDscInfo, pModesetInfo, pWARData, in->bits_per_pixel, in);
+                eff_bpp = _calculateEffectiveBppForDSC(pDscInfo, pModesetInfo, pWARData, in->bits_per_pixel, in);                
             }
         }
 
@@ -2888,7 +2883,7 @@ DSC_GeneratePPS
         ret = NVT_STATUS_INVALID_PARAMETER;
         goto done;
     }
-
+    
     if (in->native_422)
     {
         // bits_per_pixel in PPS is defined as 5 fractional bits in native422 mode
@@ -2922,7 +2917,7 @@ DSC_GeneratePPS
 
     ret = DSC_PpsDataGen(in, out, pps);
 
-    if (pWARData && (pWARData->connectorType == DSC_DP) && in->multi_tile)
+    if (in->multi_tile)
     {
         if (eff_bpp)
         {

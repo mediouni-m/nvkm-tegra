@@ -952,7 +952,6 @@ typedef struct {
     NvU8 legacyNotifierFormatSizeBytes[NVKMS_MAX_LAYERS_PER_HEAD];
     NvU8 dpYCbCr422MaxBpc;
     NvU8 hdmiYCbCr422MaxBpc;
-    NvU16 hdmiTmds10BpcMaxPClkMHz;
 } NVEvoCapsRec;
 
 typedef struct {
@@ -1842,7 +1841,8 @@ typedef struct _NVDispHeadAudioStateEvoRec {
 } NVDispHeadAudioStateEvoRec;
 
 typedef struct _NVDispHeadInfoFrameStateEvoRec {
-    NVT_VIDEO_INFOFRAME_CTRL ctrl;
+    NVT_VIDEO_INFOFRAME_CTRL videoCtrl;
+    NVT_VENDOR_SPECIFIC_INFOFRAME_CTRL vendorCtrl;
     NvBool hdTimings;
 } NVDispHeadInfoFrameStateEvoRec;
 
@@ -3278,6 +3278,7 @@ typedef const struct _nv_evo_hal {
         NvU32 supportsDPAudio192KHz                     :1;
         NvU32 supportsInputColorSpace                   :1;
         NvU32 supportsInputColorRange                   :1;
+        NvU32 supportsYCbCr422OverHDMIFRL               :1;
 
         NvU32 supportedDitheringModes;
         size_t impStructSize;

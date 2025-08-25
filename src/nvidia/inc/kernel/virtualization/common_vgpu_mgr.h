@@ -50,8 +50,7 @@
 #define OBJSCHED_SW_MIG_TIMESLICE_RUNLIST_COUNT        (MAX_VGPU_DEVICES_PER_GI + 1)
 // swrl count for non-mig
 #define OBJSCHED_SW_RUNLIST_COUNT                      (MAX_VGPU_DEVICES_PER_PGPU_NON_MIG + 1)
-//No. of Reserved CE Channels for KMD/OS in HYPER-V
-#define HYPERV_RESERVED_CE_CHANNELS_KMD                32
+
 
 typedef struct
 {

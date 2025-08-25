@@ -265,12 +265,12 @@
 #define RMCFG_FEATURE_ARCH_X86                    0  // Intel x86, 32bit
 #define RMCFG_FEATURE_ARCH_X64                    0  // Intel 64bit
 #define RMCFG_FEATURE_ARCH_RISCV64                0  // RISCV, 64bit
-#define RMCFG_FEATURE_ARCH_AMD64                  1  // AMD, 64bit
+#define RMCFG_FEATURE_ARCH_AMD64                  0  // AMD, 64bit
 #define RMCFG_FEATURE_ARCH_PPC                    0  // Power PC
 #define RMCFG_FEATURE_ARCH_PPC64LE                0  // 64-bit PPC little-endian
 #define RMCFG_FEATURE_ARCH_ARM                    0  // ARM
 #define RMCFG_FEATURE_ARCH_ARM_V7                 0  // ARM v7
-#define RMCFG_FEATURE_ARCH_AARCH64                0  // AArch64
+#define RMCFG_FEATURE_ARCH_AARCH64                1  // AArch64
 #define RMCFG_FEATURE_RMCORE_BASE                 1  // RMCORE Base
 #define RMCFG_FEATURE_KERNEL_RM                   1  // Kernel layer of RM
 #define RMCFG_FEATURE_ORIN_PHYSICAL_RM            1  // Physical layer of RM, disabled only on Orin
@@ -323,7 +323,6 @@
 #define RMCFG_FEATURE_VBLANK_CALLBACK             1  // Vblank callback functionality within RM
 #define RMCFG_FEATURE_TEGRA_SOC_NVDISPLAY         1  // Tegra SOC NvDisplay Driver
 #define RMCFG_FEATURE_TEGRA_SOC_NVDISPLAY_MINIMAL  0  // Enable only those parts of display code which are needed for Tegra SOC NvDisplay Driver
-#define RMCFG_FEATURE_TEGRA_SOC_SCANOUT_CARVEOUT  1  // Enable scanout carveout Tegra SOC NvDisplay Driver
 #define RMCFG_FEATURE_HEAD_REGIONAL_CRC           1  // Display Head Regional CRC support
 #define RMCFG_FEATURE_FEATURE_GH180               1  // RMconfig to encapsulate GH180 features
 #define RMCFG_FEATURE_MIG_GFX                     1  // RMconfig to encapsulate MIG With GFX support (SMG)
@@ -387,7 +386,6 @@
 #define RMCFG_CLASS_NV01_MEMORY_LIST_FBMEM        1
 #define RMCFG_CLASS_NV01_MEMORY_LIST_OBJECT       1
 #define RMCFG_CLASS_NV_IMEX_SESSION               1
-#define RMCFG_CLASS_NV01_MEMORY_FLA               1
 #define RMCFG_CLASS_NV_MEMORY_EXPORT              1
 #define RMCFG_CLASS_NV_CE_UTILS                   1
 #define RMCFG_CLASS_NV_MEMORY_FABRIC              1
@@ -412,6 +410,7 @@
 #define RMCFG_CLASS_NV01_TIMER                    1
 #define RMCFG_CLASS_NV1_TIMER                     1  // aka NV01_TIMER
 #define RMCFG_CLASS_KERNEL_GRAPHICS_CONTEXT       1  // Graphics Context in Kernel side
+#define RMCFG_CLASS_KERNEL_WATCHDOG               1  // RC watchdog on CPU
 #define RMCFG_CLASS_LOCK_STRESS_OBJECT            1  // Lock Stress Testing Object
 #define RMCFG_CLASS_LOCK_TEST_RELAXED_DUP_OBJECT  1  // Relaxed Dup Lock Testing Object
 #define RMCFG_CLASS_NV50_CHANNEL_GPFIFO           1
@@ -633,6 +632,9 @@
 #define RMCFG_CLASS_NV_CONFIDENTIAL_COMPUTE       1  // Confidential Computing Class
 #define RMCFG_CLASS_NV_COUNTER_COLLECTION_UNIT    1  // Counter Collection Unit Class
 #define RMCFG_CLASS_NV_SEMAPHORE_SURFACE          1  // GPU Semaphore encapsulation class
+#define RMCFG_CLASS_NV_SCHEDULER                  0  // GPU Scheduler class
+#define RMCFG_CLASS_CMC_API                       0  // CMC API class
+#define RMCFG_CLASS_CMC_UMD_API                   0  // CMC UMD Api class
 
 
 
@@ -651,6 +653,7 @@
 #define RMCFG_MODULE_MUTEXABLE                    0  // Base class for engines that implements mutex
 #define RMCFG_MODULE_GpuMutexMgr                  0  // GPU Mutex Manager
 #define RMCFG_MODULE_GPUMUTEXMGR                  0  // aka GpuMutexMgr
+#define RMCFG_MODULE_PXUC                         0  // PXUC Interface
 #define RMCFG_MODULE_BIF                          0  // Bus Interface
 #define RMCFG_MODULE_KERNEL_BIF                   1  // Bus Interface on Kernel(CPU) RM
 #define RMCFG_MODULE_BUS                          0  // Bus
@@ -818,6 +821,7 @@
 #define RMCFG_MODULE_RPCSTRUCTURECOPY             1  // RPC structure copying for VGPU
 #define RMCFG_MODULE_NVJPG                        0  // Video JPEG (NVJPG) Engine
 #define RMCFG_MODULE_KERNEL_NVJPG                 1
+#define RMCFG_MODULE_FSP                          0  // Firmware security processor
 #define RMCFG_MODULE_KERNEL_FSP                   1  // FSP on Kernel(CPU) RM
 #define RMCFG_MODULE_GSP                          0  // GPU system processor
 #define RMCFG_MODULE_KERNEL_GSP                   1  // GSP on Kernel(CPU) RM. Used for booting RM on GSP.
@@ -831,6 +835,7 @@
 #define RMCFG_MODULE_DCB                          0  // Display Control Block for all display related data in VBIOS/DCB Image
 #define RMCFG_MODULE_DISPMACRO                    0  // DispMacro RM infrastructure for IED removal from VBIOS
 #define RMCFG_MODULE_CONF_COMPUTE                 1  // Confidential Compute
+#define RMCFG_MODULE_GSPLITE                      0  // GSPLITE Engines
 #define RMCFG_MODULE_KERNEL_GSPLITE               1  // Required for interfacing with GSPLITE engine from Kernel-RM.
 #define RMCFG_MODULE_DISP_MGR                     0  // Lid- and dock-related disp code for NOTEBOOK
 #define RMCFG_MODULE_PLATFORM                     1  // Object for platform related features

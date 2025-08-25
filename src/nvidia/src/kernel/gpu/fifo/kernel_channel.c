@@ -89,6 +89,8 @@
 #include "nvstatuscodes.h"
 #include "vgpu/rpc.h"
 
+#include "gpu/gpu_user_shared_data.h"
+
 // Instmem static functions
 static NV_STATUS _kchannelAllocHalData(OBJGPU *pGpu, KernelChannel *pKernelChannel);
 static void      _kchannelFreeHalData(OBJGPU *pGpu, KernelChannel *pKernelChannel);
@@ -429,6 +431,7 @@ kchannelConstruct_IMPL
         }
     }
     pKernelChannel->pKernelChannelGroupApi = pKernelChannelGroupApi;
+    pKernelChannel->pKernelChannelGroup    = pKernelChannelGroup;
 
     NV_ASSERT_OR_RETURN(pKernelChannelGroupApi != NULL, NV_ERR_INVALID_STATE);
     NV_ASSERT_OR_RETURN(pKernelChannelGroup != NULL, NV_ERR_INVALID_STATE);
@@ -753,7 +756,7 @@ kchannelConstruct_IMPL
     pKernelChannel->bUseScrubKey = FLD_TEST_DRF(OS04, _FLAGS, _CHANNEL_SKIP_SCRUBBER, _TRUE, pChannelGpfifoParams->flags);
     if (pKernelChannel->bCCSecureChannel)
     {
-        ConfidentialCompute *pConfCompute = GPU_GET_CONF_COMPUTE(pGpu);
+        ConfidentialCompute* pConfCompute = GPU_GET_CONF_COMPUTE(pGpu);
 
         // return early if gpu is not ready to accept work
         if ((pConfCompute != NULL) && kchannelCheckIsUserMode(pKernelChannel)
@@ -778,18 +781,8 @@ kchannelConstruct_IMPL
                 goto cleanup;
             }
         }
-
-        //
-        // Retrieve IV from keystore as it needs to be transmitted to GPU.
-        // On Hopper this will also retrieve the key and IV mask.
-        // On Blackwell and later the key and IV mask are retrieved after a successful control
-        // call to GSP-RM to ensure that the keystore and keymanager keyseeds stay in sync.
-        //
-        NV_ASSERT_OK_OR_GOTO(status,
-                             confComputeKeyStoreRetrieveViaChannel_HAL(pConfCompute, pKernelChannel, ROTATE_IV_ALL_VALID,
-                                                                       CHANNEL_IV_OPERATION_INCLUDE_ONLY,
-                                                                       &pKernelChannel->clientKmb),
-                             cleanup);
+        status = kchannelDeriveAndRetrieveKmb_HAL(pGpu, pKernelChannel, &pKernelChannel->clientKmb);
+        NV_ASSERT_OR_GOTO(status == NV_OK, cleanup);
 
         portMemCopy(pChannelGpfifoParams->encryptIv,
                     sizeof(pChannelGpfifoParams->encryptIv),
@@ -805,6 +798,7 @@ kchannelConstruct_IMPL
                     sizeof(pChannelGpfifoParams->hmacNonce),
                     pKernelChannel->clientKmb.hmacBundle.nonce,
                     sizeof(pKernelChannel->clientKmb.hmacBundle.nonce));
+
     }
 
     // Set TLS state and BAR0 window if we are working with Gr
@@ -946,17 +940,6 @@ kchannelConstruct_IMPL
         bRpcAllocated = NV_TRUE;
     }
 
-    if (pKernelChannel->bCCSecureChannel)
-    {
-        ConfidentialCompute *pConfCompute = GPU_GET_CONF_COMPUTE(pGpu);
-
-        NV_ASSERT_OK_OR_GOTO(status,
-                             confComputeKeyStoreDeriveViaChannel_HAL(pConfCompute, pKernelChannel,
-                                                                     ROTATE_IV_ALL_VALID,
-                                                                     &pKernelChannel->clientKmb),
-                             cleanup);
-    }
-
     if (kfifoIsPerRunlistChramEnabled(pKernelFifo) ||
         (gpuIsCCorApmFeatureEnabled(pGpu) || bMIGInUse))
     {
@@ -1051,8 +1034,18 @@ kchannelConstruct_IMPL
 
 cleanup:
     if (bLockAcquired)
-        rmDeviceGpuLocksRelease(pGpu, GPUS_LOCK_FLAGS_NONE, NULL);
+    {
+        if ((status == NV_OK) &&
+            ((pKernelChannel->privilegeLevel == NV_KERNELCHANNEL_ALLOC_INTERNALFLAGS_PRIVILEGE_ADMIN) ||
+                (pKernelChannel->privilegeLevel == NV_KERNELCHANNEL_ALLOC_INTERNALFLAGS_PRIVILEGE_USER)))
+        {
+            pGpu->numUserKernelChannel++;
+            if (pGpu->numUserKernelChannel == 1)
+                gpuRusdRequestPermanentDataPoll(pGpu);
+        }
 
+        rmDeviceGpuLocksRelease(pGpu, GPUS_LOCK_FLAGS_NONE, NULL);
+    }
     // These fields are only needed internally; clear them here
     pChannelGpfifoParams->hPhysChannelGroup = 0;
     pChannelGpfifoParams->internalFlags = 0;
@@ -1162,6 +1155,17 @@ kchannelDestruct_IMPL
     {
         NV_PRINTF(LEVEL_ERROR, "Caller missing proper locks\n");
         return;
+    }
+
+    if ((pKernelChannel->privilegeLevel == NV_KERNELCHANNEL_ALLOC_INTERNALFLAGS_PRIVILEGE_ADMIN) ||
+        (pKernelChannel->privilegeLevel == NV_KERNELCHANNEL_ALLOC_INTERNALFLAGS_PRIVILEGE_USER))
+    {
+        NV_ASSERT_OR_GOTO(pGpu->numUserKernelChannel > 0, skipChannelCounterDecrement);
+        pGpu->numUserKernelChannel--;
+        if (pGpu->numUserKernelChannel == 0)
+            gpuRusdRequestPermanentDataPoll(pGpu);
+
+skipChannelCounterDecrement:;
     }
 
     ConfidentialCompute *pConfCompute = GPU_GET_CONF_COMPUTE(pGpu);
@@ -4482,9 +4486,12 @@ NV_STATUS kchannelDeriveAndRetrieveKmb_KERNEL
 )
 {
     ConfidentialCompute *pCC = GPU_GET_CONF_COMPUTE(pGpu);
+
     NV_ASSERT(pCC != NULL);
+
     NV_ASSERT_OK_OR_RETURN(confComputeKeyStoreDeriveViaChannel_HAL(pCC, pKernelChannel, ROTATE_IV_ALL_VALID,
                                                                    keyMaterialBundle));
+
     return (confComputeKeyStoreRetrieveViaChannel_HAL(pCC, pKernelChannel, ROTATE_IV_ALL_VALID,
                                                       CHANNEL_IV_OPERATION_INCLUDE_ONLY, keyMaterialBundle));
 }
@@ -4555,14 +4562,14 @@ kchannelCtrlCmdGetKmb_KERNEL
             NV_ASSERT_OK_OR_RETURN(pRmApi->DupObject(pRmApi, hClient, hDevice,
                                                      &pKernelChannel->hEncryptStatsBuf,
                                                      hClient, pGetKmbParams->hMemory, 0));
-            NV_ASSERT_OK_OR_GOTO(status,
+            NV_ASSERT_OK_OR_GOTO(status, 
                 clientGetResourceRef(pRsClient, pKernelChannel->hEncryptStatsBuf, &pResourceRef),
                 cleanup);
             Memory *pMemory = dynamicCast(pResourceRef->pResource, Memory);
             NV_ASSERT_OR_ELSE((pMemory != NULL) && (pMemory->pMemDesc != NULL),
                 status = NV_ERR_INVALID_ARGUMENT;
                 goto cleanup);
-            NV_ASSERT_OK_OR_GOTO(status,
+            NV_ASSERT_OK_OR_GOTO(status, 
                 kchannelSetEncryptionStatsBuffer_HAL(pGpu, pKernelChannel, pMemory->pMemDesc, NV_TRUE),
                 cleanup);
         }

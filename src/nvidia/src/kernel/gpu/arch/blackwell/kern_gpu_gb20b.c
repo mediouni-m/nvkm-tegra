@@ -191,7 +191,7 @@ gpuHandleSecFault_GB20B
  * @return  NV_OK
  *     If GPU showed up on the bus.
  *
- * @return   Bubbles up errors from @ref osGC6PowerControl on failure.
+ * @return   Bubbles up errors from HFRP command failure.
  */
 NV_STATUS
 gpuPowerOn_GB20B(OBJGPU *pGpu)
@@ -217,9 +217,19 @@ gpuPowerOn_GB20B(OBJGPU *pGpu)
     if (status != NV_OK)
     {
         NV_PRINTF(LEVEL_ERROR,
-                  "ERROR: HFRP_CMD_fialed to turn off SOC power\n");
+                  "ERROR: HFRP_CMD_fialed to turn on iGPU power\n");
         return status;
     }
+
+    status = gpuPowerOnHda_HAL(pGpu);
+    if (status != NV_OK)
+    {
+        // Logging the error but not blocking iGPU D0 so reset to NV_OK
+        NV_PRINTF(LEVEL_ERROR,
+                  "ERROR: HFRP_CMD_fialed to turn on HDA power\n");
+        status = NV_OK;
+    }
+
     return status;
 }
 /*!
@@ -258,9 +268,106 @@ gpuPowerOff_GB20B(OBJGPU *pGpu)
     if (status != NV_OK)
     {
         NV_PRINTF(LEVEL_ERROR,
-                  "ERROR: HFRP_CMD_fialed to turn off SOC power\n");
+                  "ERROR: HFRP_CMD_fialed to turn off iGPU power\n");
         return status;
     }
 
     return status;
 }
+
+/*!
+ * @brief Power on iGPU HDA
+ *
+ * This function implements HFRP command to power on the iGPU HDA.
+ *
+ * @param[in] pGpu      GPU object pointer
+ *
+ * @return  NV_OK
+ *     If GPU showed up on the bus.
+ *
+ * @return   Bubbles up errors from HFRP command failure.
+ */
+NV_STATUS
+gpuPowerOnHda_GB20B(OBJGPU *pGpu)
+{
+
+    NV_STATUS   status       = NV_OK;
+    NvU32       responseSize = 0;
+    KernelHFRP *pKernelHfrp  = GPU_GET_KERNEL_HFRP(pGpu);
+
+
+    CMD_SOC_SET_DEVICE_POWER_STATE_PARAMS powerState;
+    powerState.deviceId   = NV_CMD_SOC_SET_DEVICE_POWER_STATE_PARAM_DEVICE_ID_HDA;
+    powerState.powerState = NV_CMD_SOC_SET_DEVICE_POWER_STATE_PARAM_POWER_STATE_D0;
+
+    NV_ASSERT_OR_RETURN(pKernelHfrp != NULL, NV_ERR_INVALID_POINTER);
+
+    if (!pKernelHfrp->getProperty(pKernelHfrp, PDB_PROP_KHFRP_IS_ENABLED))
+    {
+        return NV_OK;
+    }
+
+    if (!pKernelHfrp->getProperty(pKernelHfrp, PDB_PROP_KHFRP_HDA_IS_ENABLED))
+    {
+        return NV_OK;
+    }
+
+    status = khfrpPostCommandBlocking(pKernelHfrp, HFRP_CMD_SOC_SET_DEVICE_POWER_STATE, &powerState, sizeof(powerState),
+                 NULL, NULL, &responseSize, &status);
+
+    if (status != NV_OK)
+    {
+        NV_PRINTF(LEVEL_ERROR,
+                  "ERROR: HFRP_CMD_fialed to turn on iGPU HDA power\n");
+        return status;
+    }
+    return status;
+}
+/*!
+ * @brief Power off GPU
+ *
+ * This function implements HFRP command to power off the iGPU.HDA
+ *
+ * @param[in] pGpu      GPU object pointer
+ *
+ * @return  NV_OK
+ *     If GPU showed up on the bus.
+ *
+ * @return   Bubbles up errors from HFRP command failure.
+ */
+NV_STATUS
+gpuPowerOffHda_GB20B(OBJGPU *pGpu)
+{
+    NV_STATUS   status       = NV_OK;
+    NvU32       responseSize = 0;
+    KernelHFRP *pKernelHfrp  = GPU_GET_KERNEL_HFRP(pGpu);
+
+    CMD_SOC_SET_DEVICE_POWER_STATE_PARAMS powerState;
+    powerState.deviceId   = NV_CMD_SOC_SET_DEVICE_POWER_STATE_PARAM_DEVICE_ID_HDA;
+    powerState.powerState = NV_CMD_SOC_SET_DEVICE_POWER_STATE_PARAM_POWER_STATE_D3;
+
+    NV_ASSERT_OR_RETURN(pKernelHfrp != NULL, NV_ERR_INVALID_POINTER);
+
+    if (!pKernelHfrp->getProperty(pKernelHfrp, PDB_PROP_KHFRP_IS_ENABLED))
+    {
+        return NV_OK;
+    }
+
+    if (!pKernelHfrp->getProperty(pKernelHfrp, PDB_PROP_KHFRP_HDA_IS_ENABLED))
+    {
+        return NV_OK;
+    }
+
+    status = khfrpPostCommandBlocking(pKernelHfrp, HFRP_CMD_SOC_SET_DEVICE_POWER_STATE, &powerState, sizeof(powerState),
+                 NULL, NULL, &responseSize, &status);
+
+    if (status != NV_OK)
+    {
+        NV_PRINTF(LEVEL_ERROR,
+                  "ERROR: HFRP_CMD_fialed to turn off iGPU HDA power\n");
+        return status;
+    }
+
+    return status;
+}
+

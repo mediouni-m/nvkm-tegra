@@ -516,3 +516,36 @@ memmgrIsMemDescSupportedByFla_GA100
     }
     return NV_FALSE;
 }
+
+/*!
+ *  @brief Validates the page size for FLA memory
+ *
+ *  @returns NvBool
+ */
+NvBool
+memmgrIsValidFlaPageSize_GA100
+(
+    OBJGPU *pGpu,
+    MemoryManager *pMemoryManager,
+    NvU64 pageSize,
+    NvBool bIsMulticast
+)
+{
+    NvBool bIsSupported;
+
+    switch(pageSize)
+    {
+        case RM_PAGE_SIZE_2M:
+            bIsSupported = !bIsMulticast;
+            break;
+        case RM_PAGE_SIZE_512M:
+            bIsSupported = NV_TRUE;
+            break;
+        default:
+            bIsSupported = NV_FALSE;
+            break;
+    }
+
+    return bIsSupported;
+}
+

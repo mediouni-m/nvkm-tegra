@@ -208,6 +208,26 @@ typedef struct mem_multicast_fabric_descriptor
     PORT_RWLOCK *pLock;
 } MEM_MULTICAST_FABRIC_DESCRIPTOR;
 
+static void
+_memMulticastfabricResolvePageSize(NvU64 *pPageSize)
+{
+    // Treat 0 as default page size at the beginning of the fabric construct call.
+    if (*pPageSize == 0)
+    {
+        *pPageSize = NV_MEMORY_MULTICAST_FABRIC_PAGE_SIZE_512M;
+    }
+}
+
+static void
+_memMulticastfabricResolveAlignment(NvU64 *pAlignment, NvU64 pageSize)
+{
+    // Currently alignment is restricted to be same as page size.
+    if (*pAlignment == 0)
+    {
+        *pAlignment = pageSize;
+    }
+}
+
 static NvBool
 _memMulticastFabricIsPrime
 (
@@ -241,6 +261,7 @@ _memMulticastFabricInitAttachEvent
     NvU16                        index,
     NvUuid                      *pExportUuid,
     NvS32                        imexChannel,
+    NvU64                        pageSize,
     NV00F1_CTRL_FABRIC_EVENT    *pEvent
 )
 {
@@ -257,6 +278,7 @@ _memMulticastFabricInitAttachEvent
     pEvent->data.attach.bwMode = bwMode;
     pEvent->data.attach.index = index;
     pEvent->data.attach.exportNodeId = exportNodeId;
+    pEvent->data.attach.pageSize = pageSize;
     portMemCopy(pEvent->data.attach.exportUuid, NV_MEM_EXPORT_UUID_LEN,
                 pExportUuid->uuid,              NV_MEM_EXPORT_UUID_LEN);
 }
@@ -290,27 +312,16 @@ _memMulticastFabricValidateAllocParams
     if (!_memMulticastFabricIsPrime(pAllocParams->allocFlags))
         return NV_OK;
 
-    // Only page size 512MB is supported
-    if (pAllocParams->pageSize != NV_MEMORY_MULTICAST_FABRIC_PAGE_SIZE_512M)
-    {
-        NV_PRINTF(LEVEL_ERROR,
-            "Unsupported pageSize: 0x%x. Only 512MB pagesize is supported\n",
-            pAllocParams->pageSize);
-        return NV_ERR_INVALID_ARGUMENT;
-    }
-
     if (pAllocParams->alignment != pAllocParams->pageSize)
     {
-        NV_PRINTF(LEVEL_ERROR,
-                  "Alignment must be pageSize for now\n");
+        NV_PRINTF(LEVEL_ERROR, "Alignment must be pageSize for now\n");
         return NV_ERR_INVALID_ARGUMENT;
     }
 
     // AllocSize should be page size aligned
     if (!NV_IS_ALIGNED64(pAllocParams->allocSize, pAllocParams->pageSize))
     {
-        NV_PRINTF(LEVEL_ERROR,
-                  "AllocSize should be pageSize aligned\n");
+        NV_PRINTF(LEVEL_ERROR, "AllocSize should be pageSize aligned\n");
         return NV_ERR_INVALID_ARGUMENT;
     }
 
@@ -1243,12 +1254,10 @@ _memMulticastFabricDescriptorAllocUsingExpPacket
     //
     pMulticastFabricDesc->allocSize = 0;
 
-    //
-    // For now only pageSize support is 512MB. This needs to be revisited
-    // in case we support more pagesizes.
-    //
-    pMulticastFabricDesc->pageSize = NV_MEMORY_MULTICAST_FABRIC_PAGE_SIZE_512M;
-    pMulticastFabricDesc->alignment = NV_MEMORY_MULTICAST_FABRIC_PAGE_SIZE_512M;
+    pMulticastFabricDesc->pageSize = pAllocParams->pageSize;
+
+    // Alignment is required to match page size.
+    pMulticastFabricDesc->alignment = pAllocParams->pageSize;
 
     pMulticastFabricDesc->exportNodeId = memoryExportGetNodeId(pExportPacket);
     pMulticastFabricDesc->expUuid = expUuid;
@@ -1533,44 +1542,21 @@ _memMulticastFabricAttachGpuPostProcessor
         goto installMemDesc;
     }
 
-    //
-    // If MSE (or any entity on the other side) replies back with
-    // NV_ERR_BUSY_RETRY, resubmit the request.
-    //
-    if (_memMulticastFabricIsPrime(pMulticastFabricDesc->allocFlags) &&
-        (mcTeamStatus == NV_ERR_BUSY_RETRY))
-    {
-        status = _memMulticastFabricSendInbandRequest(pGpu, pMulticastFabricDesc,
-                                        MEM_MULTICAST_FABRIC_TEAM_SETUP_REQUEST);
-        if (status != NV_OK)
-        {
-            NV_PRINTF(LEVEL_ERROR, "MCFLA retry failed %x\n", status);
-            goto installMemDesc;
-        }
-        else
-        {
-            // Don't install memdesc as we are successfully retrying...
-            return;
-        }
-    }
-    else if (mcTeamStatus != NV_OK)
-    {
+    if (mcTeamStatus != NV_OK)
         goto installMemDesc;
-    }
 
     if (!_memMulticastFabricIsPrime(pMulticastFabricDesc->allocFlags))
         pMulticastFabricDesc->allocSize = mcAddressSize;
 
     if (mcAddressSize < pMulticastFabricDesc->allocSize)
     {
-        NV_PRINTF(LEVEL_ERROR,
-                  "Insufficient mcAddressSize returned from Fabric Manager\n");
+        NV_PRINTF(LEVEL_ERROR, "Insufficient mcAddressSize returned from Fabric Manager\n");
         status = NV_ERR_INSUFFICIENT_RESOURCES;
         goto installMemDesc;
     }
 
-    if (!NV_IS_ALIGNED64(mcAddressBase,
-                         NV_MEMORY_MULTICAST_FABRIC_PAGE_SIZE_512M))
+    // The base address returned from FM needs to be page aligned.
+    if (!NV_IS_ALIGNED64(mcAddressBase, pMulticastFabricDesc->pageSize))
     {
         NV_PRINTF(LEVEL_ERROR,
                   "Insufficient mcAddressSize returned from Fabric Manager\n");
@@ -1578,8 +1564,7 @@ _memMulticastFabricAttachGpuPostProcessor
         goto installMemDesc;
     }
 
-    status = _memMulticastFabricCreateMemDesc(pMulticastFabricDesc,
-                                              mcAddressBase, &pMemDesc);
+    status = _memMulticastFabricCreateMemDesc(pMulticastFabricDesc, mcAddressBase, &pMemDesc);
     if (status != NV_OK)
     {
         NV_PRINTF(LEVEL_ERROR, "Failed to allocate fabric memdesc\n");
@@ -1596,12 +1581,10 @@ _memMulticastFabricAttachGpuPostProcessor
     }
 
 installMemDesc:
-    _memMulticastFabricInstallMemDesc(pMulticastFabricDesc, pMemDesc,
-                                      mcTeamHandle, status);
+    _memMulticastFabricInstallMemDesc(pMulticastFabricDesc, pMemDesc, mcTeamHandle, status);
 
      if ((status != NV_OK) && (mcTeamStatus == NV_OK))
-         _memMulticastFabricSendInbandRequest(pGpu, pMulticastFabricDesc,
-                                MEM_MULTICAST_FABRIC_TEAM_RELEASE_REQUEST);
+         _memMulticastFabricSendInbandRequest(pGpu, pMulticastFabricDesc, MEM_MULTICAST_FABRIC_TEAM_RELEASE_REQUEST);
 }
 
 NV_STATUS
@@ -1668,31 +1651,7 @@ memorymulticastfabricTeamSetupResponseCallback
 
     pMulticastFabricDesc = fabricMulticastSetupCacheGet(pFabric, requestId);
 
-    if ((pMulticastFabricDesc != NULL) && (mcTeamStatus == NV_ERR_BUSY_RETRY))
-    {
-        NvBool bRetrySuccess;
-
-        portSyncRwLockAcquireWrite(pMulticastFabricDesc->pLock);
-
-        pMulticastFabricDesc->bInbandReqInProgress = NV_FALSE;
-
-        _memMulticastFabricAttachGpuPostProcessor(pGpu,
-                                                  pMulticastFabricDesc,
-                                                  mcTeamStatus,
-                                                  mcTeamHandle,
-                                                  mcAddressBase,
-                                                  mcAddressSize);
-
-        bRetrySuccess = pMulticastFabricDesc->bInbandReqInProgress;
-
-        portSyncRwLockReleaseWrite(pMulticastFabricDesc->pLock);
-
-        if (!bRetrySuccess)
-            fabricMulticastSetupCacheDelete(pFabric, requestId);
-
-        portSyncRwLockReleaseWrite(pFabric->pMulticastFabricModuleLock);
-    }
-    else if (pMulticastFabricDesc != NULL)
+    if (pMulticastFabricDesc != NULL)
     {
         fabricMulticastSetupCacheDelete(pFabric, requestId);
 
@@ -1752,6 +1711,13 @@ memorymulticastfabricTeamSetupResponseCallback
     return NV_OK;
 }
 
+static void
+_memMulticastFabricConstructResolveDefaults(NV00FD_ALLOCATION_PARAMETERS *pAllocParams)
+{
+    _memMulticastfabricResolvePageSize(&pAllocParams->pageSize);
+    _memMulticastfabricResolveAlignment(&pAllocParams->alignment, pAllocParams->pageSize);
+}
+
 NV_STATUS
 memorymulticastfabricConstruct_IMPL
 (
@@ -1767,6 +1733,8 @@ memorymulticastfabricConstruct_IMPL
         return memorymulticastfabricCopyConstruct(pMemoryMulticastFabric,
                                                   pCallContext, pParams);
     }
+
+    _memMulticastFabricConstructResolveDefaults(pAllocParams);
 
     NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
                 _memMulticastFabricValidateAllocParams(pAllocParams));
@@ -1887,6 +1855,13 @@ _memorymulticastfabricCtrlAttachGpu
         return NV_ERR_NOT_SUPPORTED;
     }
 
+    // Perform validation of fabric page size against arch support
+    if (!memmgrIsValidFlaPageSize_HAL(pGpu, GPU_GET_MEMORY_MANAGER(pGpu), pMulticastFabricDesc->pageSize, NV_TRUE))
+    {
+        NV_PRINTF(LEVEL_ERROR, "Unsupported pageSize: 0x%llx.\n", pMulticastFabricDesc->pageSize);
+        return NV_ERR_INVALID_ARGUMENT;
+    }
+
     status = _memMulticastFabricGpuInfoAdd(pMemoryMulticastFabric,
                                            pCallContext->pControlParams);
     if (status != NV_OK)
@@ -1993,6 +1968,7 @@ _memorymulticastfabricCtrlAttachGpu
                                            pMulticastFabricDesc->index,
                                            &pMulticastFabricDesc->expUuid,
                                            pMulticastFabricDesc->imexChannel,
+                                           pMulticastFabricDesc->pageSize,
                                            &event);
 
         pNode->attachEventId = event.id;
@@ -2175,6 +2151,29 @@ NV_STATUS memorymulticastfabricCtrlSetFailure_IMPL
 #endif
 
 #ifdef NV00FD_CTRL_CMD_ATTACH_REMOTE_GPU
+
+//
+// Checks that the attached GPU has the same page size as the prime MCLFA object.
+// Note that the prime MCFLA object page size has been validated during construction.
+//
+static NV_STATUS
+_memorymulticastfabricValidateFabricAttr
+(
+    MEM_MULTICAST_FABRIC_DESCRIPTOR *pMulticastFabricDesc,
+    NvU64 pageSize
+)
+{
+    NV_STATUS status = NV_OK;
+
+    if (pMulticastFabricDesc->pageSize != pageSize)
+    {
+        NV_PRINTF(LEVEL_ERROR, "Fabric validation failed. Prime and non-prime object page sizes do not match.\n");
+        status = NV_ERR_INVALID_ARGUMENT;
+    }
+
+    return status;
+}
+
 //
 // Note this function is not always called with the GPU lock. Be careful
 // while accessing GPU state.
@@ -2218,6 +2217,14 @@ _memorymulticastfabricCtrlAttachRemoteGpu
     {
         NV_PRINTF(LEVEL_ERROR, "Max no. of GPUs have already attached!\n");
         status = NV_ERR_INVALID_OPERATION;
+        goto fail;
+    }
+
+    status = _memorymulticastfabricValidateFabricAttr(pMulticastFabricDesc,
+                                                      pParams->pageSize);
+    if (status != NV_OK)
+    {
+        NV_PRINTF(LEVEL_ERROR, "Page size of remote GPU does not match prime MCLFA object\n");
         goto fail;
     }
 
@@ -2331,6 +2338,12 @@ fail:
     return status;
 }
 
+static void
+_memMulticastfabricRemoteAttachResolveDefaults(NV00FD_CTRL_ATTACH_REMOTE_GPU_PARAMS *pParams)
+{
+    _memMulticastfabricResolvePageSize(&pParams->pageSize);
+}
+
 NV_STATUS
 memorymulticastfabricCtrlAttachRemoteGpu_IMPL
 (
@@ -2347,6 +2360,9 @@ memorymulticastfabricCtrlAttachRemoteGpu_IMPL
     NvBool bLastAttach;
     NvBool bLastAttachRecheck;
     NvBool bGpuLockTaken = NV_FALSE;
+
+    // Resolve page size to 512MB if not set.
+    _memMulticastfabricRemoteAttachResolveDefaults(pParams);
 
 retry:
     //

@@ -273,8 +273,9 @@ static NvBool RmCanEnterGcxUnderGpuLock(
      * If GC6 cannot be achieved (either GC6 is unsupported or the upstream port is not configured),
      * Check for GCOFF prerequisites
      */
-    if (!pGpu->getProperty(pGpu, PDB_PROP_GPU_RTD3_GC6_SUPPORTED) ||
-        !nvp->gc6_upstream_port_configured)
+    if ((!pGpu->getProperty(pGpu, PDB_PROP_GPU_RTD3_GC6_SUPPORTED) ||
+         !nvp->gc6_upstream_port_configured) &&
+        (!pGpu->getProperty(pGpu, PDB_PROP_GPU_RTD3_RG_SUPPORTED)))
     {
         NvU64          usedFbSize     = 0;
         MemoryManager *pMemoryManager = GPU_GET_MEMORY_MANAGER(pGpu);
@@ -792,7 +793,7 @@ void NV_API_CALL rm_init_tegra_dynamic_power_management(
     nv_priv_t *nvp = NV_GET_NV_PRIV(nv);
     void *fp;
 
-    if (!nv->is_tegra_pci_igpu || !nv->supports_tegra_igpu_rg)
+    if (!nv->supports_tegra_igpu_rg)
         return;
 
     NV_ENTER_RM_RUNTIME(sp,fp);
@@ -802,18 +803,9 @@ void NV_API_CALL rm_init_tegra_dynamic_power_management(
     nv->is_tegra_pci_igpu_rg_enabled = NV_FALSE;
 
     NV_PRINTF(LEVEL_INFO,
-                "NVRM: Tegra PCI iGPU Rail-Gating is supported.\n");
+                "NVRM: Tegra PCI iGPU detected, Rail-Gating is supported.\n");
+
     NV_EXIT_RM_RUNTIME(sp,fp);
-}
-
-void rm_check_s0ix_regkey_and_platform_support(void)
-{
-    OBJSYS *pSys = SYS_GET_INSTANCE();
-    NvU32 data;
-    NvBool status = ((nv_platform_supports_s0ix()) &&
-                     ((osReadRegistryDword(NULL, NV_REG_ENABLE_S0IX_POWER_MANAGEMENT, &data) == NV_OK) && (data == 1)));
-
-    pSys->setProperty(pSys, PDB_PROP_SYS_SUPPORTS_S0IX, status);
 }
 
 /*!
@@ -836,6 +828,7 @@ void NV_API_CALL rm_init_dynamic_power_management(
     NvBool bUefiConsole;
     NvU32 status;
     NvU32 regkeyValue;
+    NvBool bIsTegraPciIgpuRgSupported = nv->supports_tegra_igpu_rg;
 
     NV_ENTER_RM_RUNTIME(sp,fp);
 
@@ -863,7 +856,7 @@ void NV_API_CALL rm_init_dynamic_power_management(
 
     nvp->pr3_acpi_method_present = bPr3AcpiMethodPresent;
     if (!nv_dynamic_power_available(nv) || (status != NV_OK) ||
-        (!bPr3AcpiMethodPresent && !nv->supports_tegra_igpu_rg))
+        (!bPr3AcpiMethodPresent && !bIsTegraPciIgpuRgSupported))
     {
         NV_PRINTF(LEVEL_NOTICE,
                   "%s: Disabling dynamic power management either due to lack"
@@ -915,7 +908,7 @@ void NV_API_CALL rm_init_dynamic_power_management(
         // fallthrough
     case NV_REG_DYNAMIC_POWER_MANAGEMENT_NEVER:
         nvp->dynamic_power.mode = NV_DYNAMIC_PM_NEVER;
-        nv->supports_tegra_igpu_rg = NV_FALSE;
+        bIsTegraPciIgpuRgSupported = NV_FALSE;
         break;
     }
 
@@ -924,9 +917,9 @@ void NV_API_CALL rm_init_dynamic_power_management(
         (nvp->dynamic_power.dynamic_power_regkey == NV_REG_DYNAMIC_POWER_MANAGEMENT_DEFAULT))
     {
         // Enable Dynamic Rail-Gating for Tegra PCI iGPU
-        if (nv->supports_tegra_igpu_rg)
+        if (bIsTegraPciIgpuRgSupported)
         {
-            if (nv_pci_tegra_pm_init(nv) == NV_TRUE)
+            if (nv_pci_tegra_pm_init(nv))
             {
                 nv_printf(NV_DBG_INFO, "NVRM: Tegra PCI iGPU railgating is enabled\n");
                 nv->is_tegra_pci_igpu_rg_enabled = NV_TRUE;
@@ -989,12 +982,12 @@ void NV_API_CALL rm_cleanup_dynamic_power_management(
     // Disable RTD3 infrastructure from OS side.
     if (((nvp->dynamic_power.mode == NV_DYNAMIC_PM_FINE) &&
         (nvp->dynamic_power.dynamic_power_regkey == NV_REG_DYNAMIC_POWER_MANAGEMENT_DEFAULT)) ||
-        nv->is_tegra_pci_igpu_rg_enabled == NV_TRUE)
+        nv->is_tegra_pci_igpu_rg_enabled)
     {
         nv_disallow_runtime_suspend(nv);
 
         // Disable Dynamic Rail-Gating for Tegra PCI iGPU
-        if (nv->supports_tegra_igpu_rg)
+        if (nv->is_tegra_pci_igpu_rg_enabled)
         {
             nv_pci_tegra_pm_deinit(nv);
             nv->is_tegra_pci_igpu_rg_enabled = NV_FALSE;
@@ -2025,11 +2018,15 @@ static NvBool RmCheckRtd3GcxSupport(
     *bGCOFFSupport = nvp->b_mobile_config_enabled ? *bGC6Support :
                      pGpu->getProperty(pGpu, PDB_PROP_GPU_RTD3_GCOFF_SUPPORTED);
 
-    if (!(*bGC6Support) && !(*bGCOFFSupport))
+    if (!(*bGC6Support) &&
+        !(*bGCOFFSupport) &&
+        !(pGpu->getProperty(pGpu, PDB_PROP_GPU_RTD3_RG_SUPPORTED)))
     {
         NV_PRINTF(LEVEL_NOTICE,
-                  "Disabling RTD3. [GC6 support=%d GCOFF support=%d]\n",
-                  *bGC6Support, *bGCOFFSupport);
+                  "Disabling RTD3. [GC6 support=%d GCOFF support=%d] RG support=%d\n",
+                  *bGC6Support,
+                  *bGCOFFSupport,
+                  pGpu->getProperty(pGpu, PDB_PROP_GPU_RTD3_RG_SUPPORTED));
         return NV_FALSE;
     }
 
@@ -2052,7 +2049,8 @@ static NvBool RmCheckRtd3GcxSupport(
         return NV_FALSE;
     }
 
-    if (!nvp->pr3_acpi_method_present)
+    if (!nvp->pr3_acpi_method_present &&
+        !(pGpu->getProperty(pGpu, PDB_PROP_GPU_RTD3_RG_SUPPORTED)))
     {
         NV_PRINTF(LEVEL_NOTICE, "RTD3 ACPI support is not available.\n");
         return NV_FALSE;
@@ -2331,11 +2329,21 @@ NV_STATUS RmGcxPowerManagement(
             bCanUseGc6 = bIsDynamicPM ? NV_TRUE : nv_s2idle_pm_configured();
         }
 
+        if (pGpu->getProperty(pGpu, PDB_PROP_GPU_RTD3_RG_SUPPORTED))
+        {
+            pGpu->setProperty(pGpu, PDB_PROP_GPU_RG_STATE_ENTERING, NV_TRUE);
+            status = RmPowerManagement(pGpu, NV_PM_ACTION_STANDBY);
+            pGpu->setProperty(pGpu, PDB_PROP_GPU_RG_STATE_ENTERING, NV_FALSE);
+            if (status == NV_OK)
+            {
+                pGpu->setProperty(pGpu, PDB_PROP_GPU_RG_STATE_ENTERED, NV_TRUE);
+            }
+        }
         //
         // If GC6 cannot be used, then no need to compare the used FB size with
         // threshold value and select GCOFF irrespective of FB size.
         //
-        if ((memmgrGetUsedRamSize(pGpu, pMemoryManager, &usedFbSize) == NV_OK) &&
+        else if ((memmgrGetUsedRamSize(pGpu, pMemoryManager, &usedFbSize) == NV_OK) &&
             (!bCanUseGc6 || RmCheckForGcOffPM(pGpu, usedFbSize, bIsDynamicPM)) &&
             ((fbsrStatus = fbsrReserveSysMemoryForPowerMgmt(pGpu, pMemoryManager->pFbsr[FBSR_TYPE_DMA],
                                              usedFbSize)) == NV_OK))
@@ -2443,6 +2451,14 @@ NV_STATUS RmGcxPowerManagement(
             status = RmPowerManagement(pGpu, NV_PM_ACTION_RESUME);
             pGpu->setProperty(pGpu, PDB_PROP_GPU_GCOFF_STATE_ENTERED, NV_FALSE);
             pKernelMemorySystem->bPreserveComptagBackingStoreOnSuspend = NV_FALSE;
+        }
+        else if (pGpu->getProperty(pGpu, PDB_PROP_GPU_RG_STATE_ENTERED))
+        {
+            status = RmPowerManagement(pGpu, NV_PM_ACTION_RESUME);
+            if (status == NV_OK)
+            {
+                pGpu->setProperty(pGpu, PDB_PROP_GPU_RG_STATE_ENTERED, NV_FALSE);
+            }
         }
         else
         {
@@ -2644,6 +2660,19 @@ NV_STATUS NV_API_CALL rm_transition_dynamic_power(
     NV_ENTER_RM_RUNTIME(sp,fp);
 
     threadStateInit(&threadState, THREAD_STATE_FLAGS_NONE);
+
+    if (!bEnter &&
+        !threadState.bValid &&
+        (threadState.threadId == 0) &&
+        pGpu->getProperty(pGpu, PDB_PROP_GPU_RTD3_RG_SUPPORTED))
+    {
+        /*
+         * If the thread node is already present in the database,
+         * reset the thread timeout before the resume operation starts
+         * for IGPU.
+         */
+        threadStateResetTimeout(pGpu);
+    }
 
     // LOCK: acquire GPUs lock
     status = rmGpuLocksAcquire(GPUS_LOCK_FLAGS_NONE, RM_LOCK_MODULES_DYN_POWER);
@@ -2997,7 +3026,6 @@ void RmInitPowerManagement(
         NvBool bGCOFFSupport = NV_FALSE;
         NvBool bRtd3Support  = RmCheckRtd3GcxSupport(nv, &bGC6Support, &bGCOFFSupport);
         nv_priv_t *nvp       = NV_GET_NV_PRIV(nv);
-        OBJGPU *pGpu         = NV_GET_NV_PRIV_PGPU(nv);
 
         RmInitDeferredDynamicPowerManagement(nv, bRtd3Support);
         RmInitS0ixPowerManagement(nv, bRtd3Support, bGC6Support);
@@ -3007,8 +3035,6 @@ void RmInitPowerManagement(
         {
             nvp->gc6_upstream_port_configured = RmConfigureUpstreamPortForRTD3(nv, NV_TRUE);
         }
-
-        nv->is_pm_supported = pGpu->getProperty(pGpu, PDB_PROP_GPU_POWER_MANAGEMENT_SUPPORTED);
 
         // UNLOCK: release GPUs lock
         rmGpuLocksRelease(GPUS_LOCK_FLAGS_NONE, NULL);

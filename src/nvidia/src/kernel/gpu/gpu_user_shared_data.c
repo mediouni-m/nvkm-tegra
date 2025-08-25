@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright (c) 2022-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright (c) 2022-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: MIT
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -34,6 +34,9 @@
 #include "class/cl003e.h" // NV01_MEMORY_SYSTEM
 #include "class/cl00de.h"
 #include "ctrl/ctrl2080/ctrl2080gpu.h"
+#include "gpu_mgr/gpu_db.h"
+#include "gpu_mgr/gpu_mgr.h"
+#include "core/locks.h"
 
 #include "gpu/mig_mgr/kernel_mig_manager.h"
 
@@ -214,7 +217,7 @@ _gpushareddataDestroyGsp
                 pRmApi->Control(pRmApi, pGpu->hInternalClient,
                                 pGpu->hInternalSubdevice,
                                 NV2080_CTRL_CMD_INTERNAL_INIT_USER_SHARED_DATA,
-                               &params, sizeof(params)));
+                                &params, sizeof(params)));
 }
 
 static NV_STATUS
@@ -378,21 +381,10 @@ _gpushareddataSendDataPollRpc
     return NV_OK;
 }
 
-static NV_STATUS
-_gpushareddataRequestDataPoll
-(
-    GpuUserSharedData *pData,
-    NvU64 polledDataMask
-)
+static NvU64 _gpushareddataGetPollDataUnion(OBJGPU *pGpu)
 {
-    OBJGPU *pGpu = staticCast(pData, Memory)->pGpu;
     NvU64 polledDataUnion = 0U;
     RmClient **ppClient;
-
-    if (polledDataMask == pData->polledDataMask)
-        return NV_OK; // Nothing to do
-
-    pData->polledDataMask = polledDataMask;
 
     // Iterate over all clients to get all RUSD objects
     for (ppClient = serverutilGetFirstClientUnderLock();
@@ -413,7 +405,93 @@ _gpushareddataRequestDataPoll
         }
     }
 
+    return polledDataUnion;
+}
+
+/*
+ * bPermanentRequest:
+ *   NV_TRUE: if caller is from workqueue or 2080 handler.
+ *   NV_FALSE: if the claler is from 00DE handler.
+ */
+static NV_STATUS
+_handlePollMaskHelper
+(
+    OBJGPU *pGpu,
+    NvBool bPermanentRequest
+)
+{
+    GPU_DB_RUSD_SETTINGS gpudbRusd = { 0 };
+    NvU64 polledDataUnion = 0;
+
+    // Get the permanent mask if the setting is active.
+    if (pGpu->numUserKernelChannel > 0)
+    {
+        if (gpudbGetRusdSettings(pGpu->gpuUuid.uuid, &gpudbRusd) == NV_OK)
+            polledDataUnion = gpudbRusd.permanentPolledDataMask;
+    }
+
+    // Skip if the permanent request is the same as lastPolledDataMask
+    if (bPermanentRequest &&
+        (polledDataUnion == pGpu->userSharedData.lastPolledDataMask))
+    {
+        return NV_OK;
+    }
+
+    // Combine with 00DE objects polling mask
+    polledDataUnion |= _gpushareddataGetPollDataUnion(pGpu);
+
     return _gpushareddataSendDataPollRpc(pGpu, polledDataUnion);
+}
+
+static NV_STATUS
+_gpushareddataRequestDataPoll
+(
+    GpuUserSharedData *pData,
+    NvU64 polledDataMask
+)
+{
+    OBJGPU *pGpu = staticCast(pData, Memory)->pGpu;
+
+    if (polledDataMask == pData->polledDataMask)
+        return NV_OK; // Nothing to do
+
+    pData->polledDataMask = polledDataMask;
+    return _handlePollMaskHelper(pGpu, NV_FALSE);
+}
+
+static void
+_gpuRusdRequestPermanentDataPollCallback
+(
+    NvU32 gpuInstance,
+    void *pArgs
+)
+{
+    OBJGPU *pGpu = gpumgrGetGpu(gpuInstance);
+    
+    if (pGpu == NULL)
+        return;
+
+    _handlePollMaskHelper(pGpu, NV_TRUE);
+}
+
+NV_STATUS
+gpuRusdRequestPermanentDataPoll_IMPL
+(
+    OBJGPU *pGpu
+)
+{
+    NV_STATUS status;
+
+    status = osQueueWorkItem(pGpu,
+                             _gpuRusdRequestPermanentDataPollCallback,
+                             NULL,
+                             OS_QUEUE_WORKITEM_FLAGS_LOCK_API_RW |
+                             OS_QUEUE_WORKITEM_FLAGS_LOCK_GPU_GROUP_DEVICE);
+
+    if (status != NV_OK)
+        NV_PRINTF(LEVEL_ERROR, "Fail to queue work _gpuRusdRequestPermanentDataPollCallback\n");
+
+    return status;
 }
 
 NV_STATUS
@@ -442,7 +520,7 @@ subdeviceCtrlCmdRusdGetSupportedFeatures_IMPL
     NV2080_CTRL_RUSD_GET_SUPPORTED_FEATURES_PARAMS *pParams
 )
 {
-    POBJGPU pGpu = GPU_RES_GET_GPU(pSubdevice);
+    OBJGPU *pGpu = GPU_RES_GET_GPU(pSubdevice);
 
     pParams->supportedFeatures = 0;
 
@@ -457,4 +535,33 @@ subdeviceCtrlCmdRusdGetSupportedFeatures_IMPL
     }
 
     return NV_OK;
+}
+
+NV_STATUS
+subdeviceCtrlCmdRusdSetFeatures_IMPL
+(
+    Subdevice *pSubdevice,
+    NV2080_CTRL_GPU_RUSD_SET_FEATURES_PARAMS *pParams
+)
+{
+    OBJGPU *pGpu = GPU_RES_GET_GPU(pSubdevice);
+    GPU_DB_RUSD_SETTINGS gpudbRusd = { 0 };
+    NV_STATUS status = NV_OK;
+
+    if (IS_VIRTUAL(pGpu))
+        return NV_ERR_NOT_SUPPORTED;
+
+    /* 
+     * permanentPolledDataMask is saved in gpudb
+     * The permanentPolledDataMask is preserved when GPU is unbind.
+     * when GPU is rebind (same gpuId), the permanentPolledDataMask will be applied.
+     */
+    gpudbRusd.permanentPolledDataMask = pParams->permanentPolledDataMask;
+
+    status = gpudbSetRusdSettings(pGpu->gpuUuid.uuid, &gpudbRusd);
+
+    if (status == NV_OK)
+        status = _handlePollMaskHelper(pGpu, NV_TRUE); 
+
+    return status;
 }

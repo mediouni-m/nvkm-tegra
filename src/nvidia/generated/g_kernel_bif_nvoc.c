@@ -203,7 +203,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__KernelBif =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_kbifDestruct(KernelBif*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_KernelBif(KernelBif *pThis) {
     __nvoc_kbifDestruct(pThis);

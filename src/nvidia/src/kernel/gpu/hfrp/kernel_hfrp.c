@@ -334,9 +334,18 @@ khfrpConstructEngine_IMPL
         return NV_OK;
     }
 
+    if (osReadRegistryDword(pGpu, NV_REG_STR_RM_ENABLE_HDA_DSTATE_HFRP, &data32) == NV_OK &&
+        data32 == NV_REG_STR_RM_ENABLE_HDA_DSTATE_HFRP_TRUE)
+    {
+        pKernelHfrp->setProperty(pKernelHfrp, PDB_PROP_KHFRP_HDA_IS_ENABLED, NV_TRUE);
+    }
+    else
+    {
+        pKernelHfrp->setProperty(pKernelHfrp, PDB_PROP_KHFRP_HDA_IS_ENABLED, NV_FALSE);
+    }
+
     khfrpCommonConstruct(pKernelHfrp);
 
-//    khfrpIoApertureConstruct(pGpu, pKernelHfrp);
     return NV_OK;
 }
 

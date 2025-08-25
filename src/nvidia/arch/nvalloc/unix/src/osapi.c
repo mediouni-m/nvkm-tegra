@@ -2416,7 +2416,7 @@ static NV_STATUS RmGetAllocPrivate(
     bPeerIoMem = memdescGetFlag(pMemDesc, MEMDESC_FLAGS_PEER_IO_MEM);
 
     if (!(pMemDesc->Allocated || bPeerIoMem ||
-          memdescIsCarveoutMemory(pMemDesc) ||
+          (memdescGetFlag(pMemDesc, MEMDESC_FLAGS_ALLOC_FROM_SCANOUT_CARVEOUT)) ||
           (memdescGetFlag(pMemDesc, MEMDESC_FLAGS_ALLOW_EXT_SYSMEM_USER_CPU_MAPPING))))
     {
         NV_PRINTF(LEVEL_ERROR, "Mmap is not allowed\n");
@@ -4623,38 +4623,22 @@ NV_STATUS NV_API_CALL rm_p2p_get_pages(
             nv_state_t *nv = NV_GET_NV_STATE(pGpu);
             const NvU8 *pGid;
 
-            //
-            // We don't support legacy (non-persistent) APIs
-            // where coherent GPU memory is managed by the driver(non-NUMA)
-            // instead of the kernel(NUMA).
-            // (COHERENT_GPU_MEMORY_MODE_DRIVER)
-            //
-            if (nv->coherent && !nv->mem_has_struct_page)
+            pGid = RmGetGpuUuidRaw(nv);
+            if (pGid == NULL)
             {
                 NV_ASSERT_OK(RmP2PPutPages(p2pToken, vaSpaceToken,
                                            gpuVirtualAddress,
                                            pPlatformData));
-                rmStatus = NV_ERR_NOT_SUPPORTED;
+                rmStatus = NV_ERR_GENERIC;
             }
             else
             {
-                pGid = RmGetGpuUuidRaw(nv);
-                if (pGid == NULL)
-                {
-                    NV_ASSERT_OK(RmP2PPutPages(p2pToken, vaSpaceToken,
-                                               gpuVirtualAddress,
-                                               pPlatformData));
-                    rmStatus = NV_ERR_GENERIC;
-                }
-                else
-                {
-                    rmStatus = os_alloc_mem((void **)ppGpuUuid, GPU_UUID_LEN);
-                    if (rmStatus == NV_OK)
-                        os_mem_copy(*ppGpuUuid, pGid, GPU_UUID_LEN);
-                }
-
-                *pMemCpuCacheable = nv->coherent;
+                rmStatus = os_alloc_mem((void **)ppGpuUuid, GPU_UUID_LEN);
+                if (rmStatus == NV_OK)
+                    os_mem_copy(*ppGpuUuid, pGid, GPU_UUID_LEN);
             }
+
+            *pMemCpuCacheable = nv->coherent;
         }
 
         // UNLOCK: release API lock
@@ -6033,6 +6017,27 @@ void NV_API_CALL rm_notify_gpu_removal(
     NV_EXIT_RM_RUNTIME(sp,fp);
 }
 
+NvBool NV_API_CALL rm_wait_for_bar_firewall(
+    nvidia_stack_t * sp,
+    NvU32 domain,
+    NvU8  bus,
+    NvU8  device,
+    NvU8  function,
+    NvU16 devId,
+    NvU16 subsystemId
+)
+{
+    NvBool ret;
+    void *fp = NULL;
+
+    // no state set up yet for threadstate or RM locks
+    NV_ENTER_RM_RUNTIME(sp,fp);
+    ret = gpumgrWaitForBarFirewall(domain, bus, device, function, devId, subsystemId);
+    NV_EXIT_RM_RUNTIME(sp,fp);
+
+    return ret;
+}
+
 static NvU32 devfreq_clk_to_domain(
     TEGRASOC_DEVFREQ_CLK devfreqClk
 )
@@ -6064,7 +6069,6 @@ NV_STATUS NV_API_CALL rm_pmu_perfmon_get_load(
 {
     NV2080_CTRL_PERF_GET_TEGRA_PERFMON_SAMPLE_PARAMS params = { 0 };
     NvU32 clkDomain = devfreq_clk_to_domain(devfreqClk);
-    THREAD_STATE_NODE threadState;
     RM_API *pRmApi;
     NV_STATUS status;
     void *fp;
@@ -6076,26 +6080,31 @@ NV_STATUS NV_API_CALL rm_pmu_perfmon_get_load(
 
     NV_ENTER_RM_RUNTIME(sp, fp);
 
-    pRmApi = RmUnixRmApiPrologue(nv, &threadState, RM_LOCK_MODULES_OSAPI);
-    if (pRmApi == NULL)
+    if (rmapiLockAcquire(API_LOCK_FLAGS_NONE, RM_LOCK_MODULES_OSAPI) == NV_OK)
+    {
+        pRmApi = rmapiGetInterface(RMAPI_API_LOCK_INTERNAL);
+        if (pRmApi == NULL)
+        {
+            status = NV_ERR_INVALID_STATE;
+            rmapiLockRelease();
+            goto rm_pmu_perfmon_get_load_exit;
+        }
+
+        params.clkDomain = clkDomain;
+        status = pRmApi->Control(pRmApi, nv->rmapi.hClient, nv->rmapi.hSubDevice,
+                                 NV2080_CTRL_CMD_PERF_GET_TEGRA_PERFMON_SAMPLE,
+                                 &params, sizeof(params));
+        if (status == NV_OK)
+        {
+            *load = params.clkPercentBusy;
+        }
+
+        rmapiLockRelease();
+    }
+    else
     {
         status = NV_ERR_INVALID_STATE;
-        goto rm_pmu_perfmon_get_load_exit;
     }
-
-    params.clkDomain = clkDomain;
-    status = pRmApi->Control(pRmApi, nv->rmapi.hClient, nv->rmapi.hSubDevice,
-                             NV2080_CTRL_CMD_PERF_GET_TEGRA_PERFMON_SAMPLE,
-                             &params, sizeof(params));
-    if (status != NV_OK)
-    {
-        goto rm_pmu_perfmon_get_load_exit_prologue;
-    }
-
-    *load = params.clkPercentBusy;
-
-rm_pmu_perfmon_get_load_exit_prologue:
-    RmUnixRmApiEpilogue(nv, &threadState);
 
 rm_pmu_perfmon_get_load_exit:
     NV_EXIT_RM_RUNTIME(sp, fp);

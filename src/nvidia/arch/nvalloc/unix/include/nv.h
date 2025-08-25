@@ -86,6 +86,8 @@ extern const NvBool nv_is_rm_firmware_supported_os;
 
 #define NV_RM_DEVICE_INTR_ADDRESS 0x100
 
+#define NV_TEGRA_PCI_IGPU_PG_MASK_DEFAULT 0xFFFFFFFF
+
 /*
  * Clock domain identifier, which is used for fetching the engine
  * load backed by the specified clock domain for Tegra platforms
@@ -413,6 +415,7 @@ typedef struct nv_soc_irq_info_s {
 
 #define NV_MAX_SOC_IRQS              10
 #define NV_MAX_DPAUX_NUM_DEVICES     4
+#define NV_MAX_DPAUX_DEV_NAME_SIZE   10
 
 #define NV_MAX_SOC_DPAUX_NUM_DEVICES 4
 
@@ -465,6 +468,7 @@ typedef struct nv_state_t
     NvU32  num_dpaux_instance;
     NvU32  interrupt_line;
     NvU32  dpaux_irqs[NV_MAX_DPAUX_NUM_DEVICES];
+    char   dpaux_devname[NV_MAX_DPAUX_NUM_DEVICES][NV_MAX_DPAUX_DEV_NAME_SIZE];
     nv_soc_irq_info_t soc_irq_info[NV_MAX_SOC_IRQS];
     NvS32 current_soc_irq;
     NvU32 num_soc_irqs;
@@ -481,6 +485,7 @@ typedef struct nv_state_t
     NvBool is_tegra_pci_igpu;
     NvBool supports_tegra_igpu_rg;
     NvBool is_tegra_pci_igpu_rg_enabled;
+    NvU32 tegra_pci_igpu_pg_mask;
 
     NvBool primary_vga;
 
@@ -587,9 +592,6 @@ typedef struct nv_state_t
 
     /* Console is managed by drm drivers or NVKMS */
     NvBool client_managed_console;
-
-    /* Bool to check if power management is supported */
-    NvBool is_pm_supported;
 } nv_state_t;
 
 #define NVFP_TYPE_NONE       0x0
@@ -656,24 +658,23 @@ typedef NV_STATUS (*nvPmaEvictRangeCallback)(void *, NvU64, NvU64, nvgpuGpuMemor
  * flags
  */
 
-#define NV_FLAG_OPEN                            0x0001
-#define NV_FLAG_EXCLUDE                         0x0002
-#define NV_FLAG_CONTROL                         0x0004
-#define NV_FLAG_PCI_P2P_UNSUPPORTED_CHIPSET     0x0008
-#define NV_FLAG_SOC_DISPLAY                     0x0010
-#define NV_FLAG_USES_MSI                        0x0020
-#define NV_FLAG_USES_MSIX                       0x0040
-#define NV_FLAG_PASSTHRU                        0x0080
-#define NV_FLAG_SUSPENDED                       0x0100
-#define NV_FLAG_HAS_CONSOLE_IN_SYSMEM_CARVEOUT  0x0200
+#define NV_FLAG_OPEN                        0x0001
+#define NV_FLAG_EXCLUDE                     0x0002
+#define NV_FLAG_CONTROL                     0x0004
+#define NV_FLAG_PCI_P2P_UNSUPPORTED_CHIPSET 0x0008
+#define NV_FLAG_SOC_DISPLAY                 0x0010
+#define NV_FLAG_USES_MSI                    0x0020
+#define NV_FLAG_USES_MSIX                   0x0040
+#define NV_FLAG_PASSTHRU                    0x0080
+#define NV_FLAG_SUSPENDED                   0x0100
 /* To be set when an FLR needs to be triggered after device shut down. */
-#define NV_FLAG_TRIGGER_FLR                     0x0400
-#define NV_FLAG_PERSISTENT_SW_STATE             0x0800
-#define NV_FLAG_IN_RECOVERY                     0x1000
-#define NV_FLAG_PCI_REMOVE_IN_PROGRESS          0x2000
-#define NV_FLAG_UNBIND_LOCK                     0x4000
+#define NV_FLAG_TRIGGER_FLR                 0x0400
+#define NV_FLAG_PERSISTENT_SW_STATE         0x0800
+#define NV_FLAG_IN_RECOVERY                 0x1000
+#define NV_FLAG_PCI_REMOVE_IN_PROGRESS      0x2000
+#define NV_FLAG_UNBIND_LOCK                 0x4000
 /* To be set when GPU is not present on the bus, to help device teardown */
-#define NV_FLAG_IN_SURPRISE_REMOVAL             0x8000
+#define NV_FLAG_IN_SURPRISE_REMOVAL         0x8000
 
 typedef enum
 {
@@ -729,9 +730,6 @@ typedef enum
 
 #define NV_IS_DEVICE_IN_SURPRISE_REMOVAL(nv)    \
         (((nv)->flags & NV_FLAG_IN_SURPRISE_REMOVAL) != 0)
-
-#define NV_HAS_CONSOLE_IN_SYSMEM_CARVEOUT(nv)    \
-        (((nv)->flags & NV_FLAG_HAS_CONSOLE_IN_SYSMEM_CARVEOUT) != 0)
 
 /*
  * For console setup by EFI GOP, the base address is BAR1.
@@ -988,6 +986,7 @@ NvBool    NV_API_CALL nv_match_gpu_os_info(nv_state_t *, void *);
 
 void      NV_API_CALL nv_get_updated_emu_seg(NvU32 *start, NvU32 *end);
 void      NV_API_CALL nv_get_screen_info(nv_state_t *, NvU64 *, NvU32 *, NvU32 *, NvU32 *, NvU32 *, NvU64 *);
+void      NV_API_CALL nv_set_gpu_pg_mask(nv_state_t *);
 
 struct dma_buf;
 typedef struct nv_dma_buf nv_dma_buf_t;
@@ -1107,6 +1106,7 @@ NvBool     NV_API_CALL  rm_isr                   (nvidia_stack_t *, nv_state_t *
 void       NV_API_CALL  rm_isr_bh                (nvidia_stack_t *, nv_state_t *);
 void       NV_API_CALL  rm_isr_bh_unlocked       (nvidia_stack_t *, nv_state_t *);
 NvBool     NV_API_CALL  rm_is_msix_allowed       (nvidia_stack_t *, nv_state_t *);
+NvBool     NV_API_CALL  rm_wait_for_bar_firewall (nvidia_stack_t *, NvU32 domain, NvU8 bus, NvU8 device, NvU8 function, NvU16 devId, NvU16 subsystemId);
 NV_STATUS  NV_API_CALL  rm_pmu_perfmon_get_load  (nvidia_stack_t *, nv_state_t *, NvU32 *, TEGRASOC_DEVFREQ_CLK);
 NV_STATUS  NV_API_CALL  rm_power_management      (nvidia_stack_t *, nv_state_t *, nv_pm_action_t);
 NV_STATUS  NV_API_CALL  rm_stop_user_channels    (nvidia_stack_t *, nv_state_t *);

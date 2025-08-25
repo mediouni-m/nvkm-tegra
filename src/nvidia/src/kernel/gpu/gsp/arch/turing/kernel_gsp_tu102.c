@@ -145,8 +145,8 @@ kgspAllocBootArgs_TU102
     NV_ASSERT_OK_OR_GOTO(nvStatus,
                          memdescCreate(&pKernelGsp->pLibosInitArgumentsDescriptor,
                                        pGpu,
-                                       LIBOS_MEMORY_REGION_INIT_ARGUMENTS_MAX,
-                                       LIBOS_MEMORY_REGION_INIT_ARGUMENTS_MAX,
+                                       LIBOS_INIT_ARGUMENTS_SIZE,
+                                       LIBOS_INIT_ARGUMENTS_SIZE,
                                        NV_TRUE, ADDR_SYSMEM, NV_MEMORY_UNCACHED,
                                        flags),
                          _kgspAllocBootArgs_exit_cleanup);
@@ -166,7 +166,7 @@ kgspAllocBootArgs_TU102
     pKernelGsp->pLibosInitArgumentsCached = (LibosMemoryRegionInitArgument *)NvP64_VALUE(pVa);
     pKernelGsp->pLibosInitArgumentsMappingPriv = pPriv;
 
-    portMemSet(pKernelGsp->pLibosInitArgumentsCached, 0, LIBOS_MEMORY_REGION_INIT_ARGUMENTS_MAX);
+    portMemSet(pKernelGsp->pLibosInitArgumentsCached, 0, LIBOS_INIT_ARGUMENTS_SIZE);
 
     // Setup bootloader arguments memory.
     NV_ASSERT(sizeof(GSP_ARGUMENTS_CACHED) <= 0x1000);
@@ -498,19 +498,18 @@ kgspBootstrap_TU102
     NV_STATUS status;
     KernelFalcon *pKernelFalcon = staticCast(pKernelGsp, KernelFalcon);
 
-    // Execute Scrubber if needed
-    if (((bootMode == KGSP_BOOT_MODE_SR_RESUME) || (bootMode == KGSP_BOOT_MODE_NORMAL)) &&
-        (pKernelGsp->pScrubberUcode != NULL))
-    {
-        NV_ASSERT_OK_OR_RETURN(kgspExecuteScrubberIfNeeded_HAL(pGpu, pKernelGsp));
-    }
-
     //
     // For normal boot, additional setup is necessary.
     // Note: for resume or GC6 exit, Booter and/or GSP-RM will restore these.
     //
     if (bootMode == KGSP_BOOT_MODE_NORMAL)
     {
+        // Execute Scrubber if needed
+        if (pKernelGsp->pScrubberUcode != NULL)
+        {
+            NV_ASSERT_OK_OR_RETURN(kgspExecuteScrubberIfNeeded_HAL(pGpu, pKernelGsp));
+        }
+
         // Execute FWSEC to setup FRTS if we have a FRTS region.
         if (kgspGetFrtsSize_HAL(pGpu, pKernelGsp) > 0)
         {
@@ -1018,8 +1017,6 @@ kgspHealthCheck_TU102
 )
 {
     NvBool bHealthy = NV_TRUE;
-    char buildIdString[64];
-    LibosElfNoteHeader *pBuildIdNoteHeader = pKernelGsp->pBuildIdSection;
 
     // CrashCat is the primary reporting interface for GSP issues
     KernelCrashCatEngine *pKernelCrashCatEng = staticCast(pKernelGsp, KernelCrashCatEngine);
@@ -1052,34 +1049,7 @@ kgspHealthCheck_TU102
                 "****************************** GSP-CrashCat Report *******************************\n");
             crashcatReportLog(pReport);
 
-            kgspInitNocatData(pGpu, pKernelGsp, GSP_NOCAT_CRASHCAT_REPORT);
-
-            // Build id string can be used by offline decoder to decode crashcat data/addresses to symbols
-            if (pKernelGsp->pBuildIdSection != NULL)
-            {
-              portStringBufferToHex(buildIdString, 64, pBuildIdNoteHeader->data + pBuildIdNoteHeader->namesz, pBuildIdNoteHeader->descsz);
-
-              prbEncAddString(&pKernelGsp->nocatData.nocatBuffer,
-                              GSP_XIDREPORT_BUILDID,
-                              &buildIdString[0]);
-            }
-
-            // ErrorCode of nocat event is used for categorizing GSP crash data collected from the field via nocat
-            // Since lowest bit of ra is always empty, we use bit 0 to store the sign bit, for
-            // differentiating task crash vs libos crash
-            // signbit of ra - 1 bit, 0
-            //	ra           - (28 - 1) bits, 27:1
-            //	scause       - 4 bits, 31:28
-            //	stval        - 32 bits, 63:32
-            pKernelGsp->nocatData.errorCode |= (crashcatReportRa_HAL(pReport) >> 63) & 1;
-            pKernelGsp->nocatData.errorCode |= crashcatReportRa_HAL(pReport) & 0xFFFFFFE;
-            pKernelGsp->nocatData.errorCode |= (crashcatReportXcause_HAL(pReport) & 0xF) << 28;
-            pKernelGsp->nocatData.errorCode |= (crashcatReportXtval_HAL(pReport) & 0xFFFFFFFF) << 32;
-
-            prbEncAddUInt32(&pKernelGsp->nocatData.nocatBuffer, GSP_XIDREPORT_XID, 120);
-            prbEncAddUInt32(&pKernelGsp->nocatData.nocatBuffer, GSP_XIDREPORT_GPUINSTANCE, gpuGetInstance(pGpu));
-            crashcatReportLogToProtobuf_HAL(pReport, &pKernelGsp->nocatData.nocatBuffer);
-            kgspPostNocatData(pGpu, pKernelGsp, osGetTimestamp());
+            kgspPostCrashcatReportToNocat(pGpu, pKernelGsp, pReport, GSP_ERROR);
 
             objDelete(pReport);
         }

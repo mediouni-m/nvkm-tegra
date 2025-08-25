@@ -180,7 +180,7 @@ nvGetHwModeTimings(const NVDispEvoRec *pDispEvo,
                    const struct NvKmsSetModeOneHeadRequest *pRequestHead,
                    NVHwModeTimingsEvo *pTimings,
                    NVDpyAttributeColor *pDpyColor,
-                   NVT_VIDEO_INFOFRAME_CTRL *pInfoFrameCtrl)
+                   NVDispHeadInfoFrameStateEvoRec *pInfoFrameState)
 {
     NVDpyEvoPtr pDpyEvo;
     NVDpyAttributeColor dpyColor = { };
@@ -208,7 +208,7 @@ nvGetHwModeTimings(const NVDispEvoRec *pDispEvo,
                                             &pRequestHead->viewPortOut : NULL,
                                   &dpyColor,
                                   pTimings,
-                                  pInfoFrameCtrl)) {
+                                  pInfoFrameState)) {
         return FALSE;
     }
 
@@ -1128,7 +1128,7 @@ AssignProposedModeSetHwState(NVDevEvoRec *pDevEvo,
                                     pRequestHead,
                                     &pProposedApiHead->timings,
                                     &pProposedApiHead->attributes.color,
-                                    &pProposedApiHead->infoFrame.ctrl)) {
+                                    &pProposedApiHead->infoFrame)) {
                 pReply->disp[sd].head[apiHead].status =
                     NVKMS_SET_MODE_ONE_HEAD_STATUS_INVALID_MODE;
                 ret = FALSE;

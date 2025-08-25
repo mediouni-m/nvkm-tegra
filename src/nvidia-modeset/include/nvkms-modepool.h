@@ -51,7 +51,7 @@ NvBool nvValidateModeForModeset(NVDpyEvoRec *pDpyEvo,
                                 const struct NvKmsRect *pViewPortOut,
                                 NVDpyAttributeColor *pDpyColor,
                                 NVHwModeTimingsEvo *pTimingsEvo,
-                                NVT_VIDEO_INFOFRAME_CTRL *pInfoFrameCtrl);
+                                NVDispHeadInfoFrameStateEvoRec *pInfoFrameState);
 
 const NVT_TIMING *nvFindEdidNVT_TIMING(
     const NVDpyEvoRec *pDpyEvo,

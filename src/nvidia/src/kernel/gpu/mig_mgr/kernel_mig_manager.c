@@ -1089,7 +1089,7 @@ static NV_STATUS _kmigmgrHandlePreSchedulingDisableCallback
         swizzId = pKernelMIGGpuInstance->swizzId;
 
         // Shouldn't be any valid gpu instances
-        NV_PRINTF(LEVEL_INFO,
+        NV_PRINTF(LEVEL_ERROR,
                   "Invalidating valid gpu instance with swizzId = %d\n",
                   swizzId);
 
@@ -1105,7 +1105,7 @@ static NV_STATUS _kmigmgrHandlePreSchedulingDisableCallback
                 continue;
 
             // Shouldn't be any valid compute instances
-            NV_PRINTF(LEVEL_INFO,
+            NV_PRINTF(LEVEL_ERROR,
                       "Invalidating valid compute instance with id = %d\n",
                       CIIdx);
 
@@ -6514,6 +6514,13 @@ kmigmgrSetMIGState_FWCLIENT
         // Enable ctx buf pool before allocating any resources that uses it.
         pGpu->setProperty(pGpu, PDB_PROP_GPU_MOVE_CTX_BUFFERS_TO_PMA, bMemoryPartitioningNeeded);
 
+        // Add the MIG-specific classes
+        NV_ASSERT_OK_OR_CAPTURE_FIRST_ERROR(rmStatus,
+            gpuAddClassToClassDBByClassId(pGpu, AMPERE_SMC_PARTITION_REF));
+
+        if (rmStatus != NV_OK)
+            goto cleanup_addClassToClassDB;
+
         // Allocate handles for memory partitioning if needed
         if (bMemoryPartitioningNeeded)
         {
@@ -6575,6 +6582,11 @@ cleanup_initialize_runlistBufMemDesc:
         pKernelFifo->pppRunlistBufMemDesc = NULL;
 
 cleanup_memsysConfigL2EvictLast:
+
+cleanup_addClassToClassDB:
+        // Delete the MIG GR classes as MIG is disabled
+        NV_ASSERT_OK(
+            gpuDeleteClassFromClassDBByClassId(pGpu, AMPERE_SMC_PARTITION_REF));
 
         //
         // Disable ctx buf pool after freeing any resources that uses it.
@@ -8204,7 +8216,7 @@ subdeviceCtrlCmdGpuGetComputeProfiles_IMPL
 
         params.computeSize = pStaticInfo->pCIProfiles->profiles[i].computeSize;
         NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
-            kmigmgrComputeProfileGetCapacity(pGpu, pKernelMIGManager, &giProfile, NULL, RES_GET_CLIENT_HANDLE(pSubdevice), RES_GET_HANDLE(pSubdevice), &params));
+            kmigmgrComputeProfileGetCapacity(pGpu, pKernelMIGManager, &giProfile, NULL, &params));
         if (params.totalProfileCount == 0)
         {
             continue;
@@ -8243,7 +8255,7 @@ subdeviceCtrlCmdGpuGetComputeProfileCapacity_IMPL
     params.computeSize = pParams->computeSize;
 
     NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
-        kmigmgrComputeProfileGetCapacity(pGpu, pKernelMIGManager, &profile, NULL, RES_GET_CLIENT_HANDLE(pSubdevice), RES_GET_HANDLE(pSubdevice), &params));
+        kmigmgrComputeProfileGetCapacity(pGpu, pKernelMIGManager, &profile, NULL, &params));
 
     pParams->totalProfileCount = params.totalProfileCount;
     pParams->totalSpansCount = params.totalSpansCount;
@@ -9613,8 +9625,6 @@ kmigmgrComputeProfileGetCapacity_IMPL
     KernelMIGManager *pKernelMIGManager,
     const NV2080_CTRL_INTERNAL_MIGMGR_PROFILE_INFO *pProfile,
     KERNEL_MIG_GPU_INSTANCE *pKernelMIGGpuInstance,
-    NvHandle hClient,
-    NvHandle hSubdevice,
     NVC637_CTRL_EXEC_PARTITIONS_GET_PROFILE_CAPACITY_PARAMS *pParams
 )
 {
@@ -9670,25 +9680,7 @@ kmigmgrComputeProfileGetCapacity_IMPL
 
         FOR_EACH_INDEX_IN_MASK(64, ctsId, validQueryMask)
         {
-            RM_API *pRmApi = GPU_GET_PHYSICAL_RMAPI(pGpu);
-            NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS params;
             NvU64 invalidMask;
-
-            params.bCheckClientGI = ((pKernelMIGGpuInstance != NULL) ? NV_TRUE : NV_FALSE);
-            params.giComputeSize = DRF_VAL(2080_CTRL_GPU, _PARTITION_FLAG, _COMPUTE_SIZE, pProfile->partitionFlag);
-            params.ctsId = ctsId;
-
-            NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
-                pRmApi->Control(pRmApi,
-                                hClient,
-                                hSubdevice,
-                                NV2080_CTRL_CMD_INTERNAL_GPU_CHECK_CTS_ID_VALID,
-                                &params,
-                                sizeof(params)));
-            if (!params.bCtsIdValid)
-            {
-                continue;
-            }
 
             NV_ASSERT_OK(kmigmgrGetInvalidCTSIdMask(pGpu, pKernelMIGManager, ctsId, &invalidMask));
 

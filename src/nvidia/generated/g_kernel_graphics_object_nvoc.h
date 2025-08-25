@@ -210,40 +210,12 @@ NV_STATUS __nvoc_objCreate_KernelGraphicsObject(KernelGraphicsObject**, Dynamic*
     __nvoc_objCreate_KernelGraphicsObject((ppNewObj), staticCast((pParent), Dynamic), (createFlags), arg_pCallContext, arg_pParams)
 
 
-// Wrapper macros for implementation functions
-NV_STATUS kgrobjConstruct_IMPL(struct KernelGraphicsObject *arg_pKernelGraphicsObject, struct CALL_CONTEXT *arg_pCallContext, struct RS_RES_ALLOC_PARAMS_INTERNAL *arg_pParams);
-#define __nvoc_kgrobjConstruct(arg_pKernelGraphicsObject, arg_pCallContext, arg_pParams) kgrobjConstruct_IMPL(arg_pKernelGraphicsObject, arg_pCallContext, arg_pParams)
-
-void kgrobjDestruct_IMPL(struct KernelGraphicsObject *pKernelGraphicsObject);
-#define __nvoc_kgrobjDestruct(pKernelGraphicsObject) kgrobjDestruct_IMPL(pKernelGraphicsObject)
-
-NV_STATUS kgrobjPromoteContext_IMPL(struct OBJGPU *arg1, struct KernelGraphicsObject *arg_this, struct KernelGraphics *arg3);
-#ifdef __nvoc_kernel_graphics_object_h_disabled
-static inline NV_STATUS kgrobjPromoteContext(struct OBJGPU *arg1, struct KernelGraphicsObject *arg_this, struct KernelGraphics *arg3) {
-    NV_ASSERT_FAILED_PRECOMP("KernelGraphicsObject was disabled!");
-    return NV_ERR_NOT_SUPPORTED;
-}
-#else // __nvoc_kernel_graphics_object_h_disabled
-#define kgrobjPromoteContext(arg1, arg_this, arg3) kgrobjPromoteContext_IMPL(arg1, arg_this, arg3)
-#endif // __nvoc_kernel_graphics_object_h_disabled
-
-#ifdef __nvoc_kernel_graphics_object_h_disabled
-static inline NvBool kgrobjShouldCleanup(struct OBJGPU *arg1, struct KernelGraphicsObject *arg_this) {
-    NV_ASSERT_FAILED_PRECOMP("KernelGraphicsObject was disabled!");
-    return NV_FALSE;
-}
-#else // __nvoc_kernel_graphics_object_h_disabled
-#define kgrobjShouldCleanup(arg1, arg_this) kgrobjShouldCleanup_KERNEL(arg1, arg_this)
-#endif // __nvoc_kernel_graphics_object_h_disabled
-
-
-// Wrapper macros for halified functions
+// Wrapper macros
 #define kgrobjGetMemInterMapParams_FNPTR(arg_this) arg_this->__nvoc_metadata_ptr->vtable.__kgrobjGetMemInterMapParams__
 #define kgrobjGetMemInterMapParams(arg_this, arg2) kgrobjGetMemInterMapParams_DISPATCH(arg_this, arg2)
 #define kgrobjGetPromoteIds_FNPTR(arg_this) arg_this->__kgrobjGetPromoteIds__
 #define kgrobjGetPromoteIds(arg1, arg_this, maxPromoteIds, pPromoteIds, pNumEntries, pbPromote) kgrobjGetPromoteIds_DISPATCH(arg1, arg_this, maxPromoteIds, pPromoteIds, pNumEntries, pbPromote)
 #define kgrobjGetPromoteIds_HAL(arg1, arg_this, maxPromoteIds, pPromoteIds, pNumEntries, pbPromote) kgrobjGetPromoteIds_DISPATCH(arg1, arg_this, maxPromoteIds, pPromoteIds, pNumEntries, pbPromote)
-#define kgrobjShouldCleanup_HAL(arg1, arg_this) kgrobjShouldCleanup(arg1, arg_this)
 #define kgrobjSetComputeMmio_FNPTR(arg_this) arg_this->__kgrobjSetComputeMmio__
 #define kgrobjSetComputeMmio(arg1, arg_this) kgrobjSetComputeMmio_DISPATCH(arg1, arg_this)
 #define kgrobjSetComputeMmio_HAL(arg1, arg_this) kgrobjSetComputeMmio_DISPATCH(arg1, arg_this)
@@ -457,6 +429,17 @@ static inline NV_STATUS kgrobjGetOrAllocNotifShare_DISPATCH(struct KernelGraphic
 NvBool kgrobjShouldCleanup_KERNEL(struct OBJGPU *arg1, struct KernelGraphicsObject *arg2);
 
 
+#ifdef __nvoc_kernel_graphics_object_h_disabled
+static inline NvBool kgrobjShouldCleanup(struct OBJGPU *arg1, struct KernelGraphicsObject *arg2) {
+    NV_ASSERT_FAILED_PRECOMP("KernelGraphicsObject was disabled!");
+    return NV_FALSE;
+}
+#else //__nvoc_kernel_graphics_object_h_disabled
+#define kgrobjShouldCleanup(arg1, arg2) kgrobjShouldCleanup_KERNEL(arg1, arg2)
+#endif //__nvoc_kernel_graphics_object_h_disabled
+
+#define kgrobjShouldCleanup_HAL(arg1, arg2) kgrobjShouldCleanup(arg1, arg2)
+
 NV_STATUS kgrobjGetMemInterMapParams_IMPL(struct KernelGraphicsObject *arg1, RMRES_MEM_INTER_MAP_PARAMS *arg2);
 
 void kgrobjGetPromoteIds_VF(struct OBJGPU *arg1, struct KernelGraphicsObject *arg2, NvU32 maxPromoteIds, NvU32 *pPromoteIds, NvU32 *pNumEntries, NvBool *pbPromote);
@@ -479,6 +462,23 @@ static inline struct KernelGraphicsContext *kgrobjGetKernelGraphicsContext(struc
     struct KernelGraphicsObject_PRIVATE *pKernelGraphicsObject_PRIVATE = (struct KernelGraphicsObject_PRIVATE *)pKernelGraphicsObject;
     return pKernelGraphicsObject_PRIVATE->pKernelGraphicsContext;
 }
+
+NV_STATUS kgrobjConstruct_IMPL(struct KernelGraphicsObject *arg_pKernelGraphicsObject, struct CALL_CONTEXT *arg_pCallContext, struct RS_RES_ALLOC_PARAMS_INTERNAL *arg_pParams);
+
+#define __nvoc_kgrobjConstruct(arg_pKernelGraphicsObject, arg_pCallContext, arg_pParams) kgrobjConstruct_IMPL(arg_pKernelGraphicsObject, arg_pCallContext, arg_pParams)
+void kgrobjDestruct_IMPL(struct KernelGraphicsObject *pKernelGraphicsObject);
+
+#define __nvoc_kgrobjDestruct(pKernelGraphicsObject) kgrobjDestruct_IMPL(pKernelGraphicsObject)
+NV_STATUS kgrobjPromoteContext_IMPL(struct OBJGPU *arg1, struct KernelGraphicsObject *arg2, struct KernelGraphics *arg3);
+
+#ifdef __nvoc_kernel_graphics_object_h_disabled
+static inline NV_STATUS kgrobjPromoteContext(struct OBJGPU *arg1, struct KernelGraphicsObject *arg2, struct KernelGraphics *arg3) {
+    NV_ASSERT_FAILED_PRECOMP("KernelGraphicsObject was disabled!");
+    return NV_ERR_NOT_SUPPORTED;
+}
+#else //__nvoc_kernel_graphics_object_h_disabled
+#define kgrobjPromoteContext(arg1, arg2, arg3) kgrobjPromoteContext_IMPL(arg1, arg2, arg3)
+#endif //__nvoc_kernel_graphics_object_h_disabled
 
 #undef PRIVATE_FIELD
 

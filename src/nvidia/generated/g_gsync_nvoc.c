@@ -80,7 +80,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__OBJGSYNCMGR =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_gsyncmgrDestruct(OBJGSYNCMGR*);
 void __nvoc_dtor_Object(Object*);
 void __nvoc_dtor_OBJGSYNCMGR(OBJGSYNCMGR *pThis) {
     __nvoc_gsyncmgrDestruct(pThis);

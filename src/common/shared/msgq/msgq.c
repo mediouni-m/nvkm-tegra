@@ -142,7 +142,7 @@ _backendWrite32(msgqMetadata *pQueue, volatile void *pAddr, NvU32 *pVal, unsigne
 sysSHARED_CODE static void
 msgqRiscvDefaultBarrier(void)
 {
-    asm volatile("fence iorw,iorw");
+    __asm__ volatile("fence iorw,iorw");
 }
 #endif
 

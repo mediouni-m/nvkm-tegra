@@ -113,6 +113,8 @@ void uvm_hal_hopper_arch_init_properties(uvm_parent_gpu_t *parent_gpu)
 
     parent_gpu->ats.no_ats_range_required = true;
 
+    parent_gpu->ats.gmmu_pt_depth0_init_required = false;
+
     // Hopper doesn't prefetch translations for physical requests, so the only
     // concern would be if we enabled physical ATS with 4K pages. In that case
     // we could see a mix of cached valid and invalid translations in the same

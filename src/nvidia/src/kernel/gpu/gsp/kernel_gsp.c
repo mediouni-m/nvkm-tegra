@@ -478,35 +478,57 @@ _kgspRpcPostEvent
 )
 {
     RPC_PARAMS(post_event, _v17_00);
-    PEVENTNOTIFICATION pNotifyList  = NULL;
-    PEVENTNOTIFICATION pNotifyEvent = NULL;
-    Event             *pEvent       = NULL;
-    NV_STATUS          nvStatus     = NV_OK;
+    EVENTNOTIFICATION *pNotifyList  = NULL;
+    EVENTNOTIFICATION *pNotifyEvent = NULL;
+    Event *pEvent = NULL;
+    NvU32 notifyClassId;
 
     // Get the notification list that contains this event.
     NV_ASSERT_OR_RETURN(CliGetEventInfo(rpc_params->hClient,
         rpc_params->hEvent, &pEvent), NV_ERR_OBJECT_NOT_FOUND);
 
-    if (pEvent->pNotifierShare != NULL)
-        pNotifyList = pEvent->pNotifierShare->pEventList;
+    NV_ASSERT_OR_RETURN(pEvent->pNotifierShare != NULL, NV_ERR_INVALID_POINTER);
 
-    NV_ASSERT_OR_RETURN(pNotifyList != NULL, NV_ERR_INVALID_POINTER);
+    pNotifyList = pEvent->pNotifierShare->pEventList;
+    notifyClassId = objGetClassId(pEvent->pNotifierShare->pNotifier);
 
-    switch (rpc_params->notifyIndex)
+    switch (notifyClassId)
     {
-        case NV2080_NOTIFIERS_ECC_DBE:
-            _kgspProcessEccNotifier(pGpu, rpc_params->eventData);
+        case classId(Subdevice):
+        {
+            switch (rpc_params->notifyIndex)
+            {
+                case NV2080_NOTIFIERS_ECC_DBE:
+                {
+                    _kgspProcessEccNotifier(pGpu, rpc_params->eventData);
+                    break;
+                }
+            }
             break;
+        }
     }
 
     // Send the event.
     if (rpc_params->bNotifyList)
     {
         // Send notification to all matching events on the list.
+        if (notifyClassId == classId(Subdevice))
         {
+            // Subdevice notifications might require additional handling
             gpuNotifySubDeviceEvent(pGpu, rpc_params->notifyIndex,
                 rpc_params->eventData, rpc_params->eventDataSize,
                 rpc_params->data, rpc_params->info16);
+        }
+        else
+        {
+            NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+                osEventNotificationWithInfo(pGpu,
+                    pNotifyList,
+                    rpc_params->notifyIndex,
+                    rpc_params->data,
+                    rpc_params->info16,
+                    rpc_params->eventData,
+                    rpc_params->eventDataSize));
         }
     }
     else
@@ -516,15 +538,15 @@ _kgspRpcPostEvent
         {
             if (pNotifyEvent->hEvent == rpc_params->hEvent)
             {
-                nvStatus = osNotifyEvent(pGpu, pNotifyEvent, 0,
-                                         rpc_params->data, rpc_params->status);
+                NV_ASSERT_OK_OR_RETURN(osNotifyEvent(pGpu,
+                    pNotifyEvent, 0, rpc_params->data, rpc_params->status));
                 break;
             }
         }
         NV_ASSERT_OR_RETURN(pNotifyEvent != NULL, NV_ERR_OBJECT_NOT_FOUND);
     }
 
-    return nvStatus;
+    return NV_OK;
 }
 
 /*!
@@ -2119,11 +2141,12 @@ _kgspLogXid119
         if (pKernelGsp->pWatchdogReport != NULL)
         {
             crashcatReportLog(pKernelGsp->pWatchdogReport);
+            kgspPostCrashcatReportToNocat(pGpu, pKernelGsp, pKernelGsp->pWatchdogReport, GSP_RPC_TIMEOUT);
             objDelete(pKernelGsp->pWatchdogReport);
             pKernelGsp->pWatchdogReport = NULL;
         }
         kgspInitNocatData(pGpu, pKernelGsp, GSP_NOCAT_GSP_RPC_TIMEOUT);
-        prbEncAddUInt32(&pKernelGsp->nocatData.nocatBuffer, GSP_XIDREPORT_XID, 119);
+        prbEncAddUInt32(&pKernelGsp->nocatData.nocatBuffer, GSP_XIDREPORT_XID, GSP_RPC_TIMEOUT);
         kgspLogRpcDebugInfoToProtobuf(pGpu, pRpc, pKernelGsp, &pKernelGsp->nocatData.nocatBuffer);
         kgspPostNocatData(pGpu, pKernelGsp, osGetTimestamp());
 
@@ -2698,7 +2721,6 @@ kgspInitVgpuPartitionLogging_IMPL
     char sourceName[SOURCE_NAME_MAX_LENGTH];
     NvBool bPreserveLogBufferFull = NV_FALSE;
     NvBool bMergeNvlog = NV_TRUE;
-    OBJTMR *pTmr = GPU_GET_TIMER(pGpu);
 
     if (gfid > MAX_PARTITIONS_WITH_GFID)
     {
@@ -2800,8 +2822,6 @@ kgspInitVgpuPartitionLogging_IMPL
     pKernelGsp->bHasVgpuLogs = NV_TRUE;
 
     *pPreserveLogBufferFull = bPreserveLogBufferFull;
-
-    libosLogUpdateTimerDelta(&pKernelGsp->logDecodeVgpuPartition[gfid - 1], pTmr->sysTimerOffsetNs);
 
 exit:
     if (nvStatus != NV_OK)
@@ -3663,7 +3683,7 @@ _kgspBootGspRm(OBJGPU *pGpu, KernelGsp *pKernelGsp, GSP_FIRMWARE *pGspFw, GPU_MA
     {
         // Increment the bootAttempt counter only on failure to boot GSP
         pKernelGsp->bootAttempts++;
-        if (gpuCheckEccCounts_HAL(pGpu) || (bEccDisabled && !hypervisorIsVgxHyper()))
+        if (gpuCheckEccCounts_HAL(pGpu) || bEccDisabled)
         {
             *pbRetry = NV_TRUE;
 
@@ -4167,9 +4187,9 @@ kgspDumpGspLogs_IMPL
     NvBool bSyncNvLog
 )
 {
-    if (pKernelGsp->bInInit || pKernelGsp->pLogElf || bSyncNvLog
-      || pKernelGsp->bHasVgpuLogs
-    )
+    if (RMCFG_FEATURE_RM_NEW_TRACER_ETW ||
+        pKernelGsp->bInInit || pKernelGsp->pLogElf || bSyncNvLog ||
+        pKernelGsp->bHasVgpuLogs)
     {
         while (!portAtomicCompareAndSwapS32(&pKernelGsp->logDumpLock, 1, 0))
         {
@@ -4697,14 +4717,6 @@ kgspCreateRadix3_IMPL
     memdescSetPageSize(*ppMemdescRadix3, AT_GPU, RM_PAGE_SIZE_HUGE);
     memdescTagAlloc(status,
             NV_FB_ALLOC_RM_INTERNAL_OWNER_UNNAMED_TAG_17, (*ppMemdescRadix3));
-    if (status == NV_ERR_NO_MEMORY)
-    {
-        // TODO: Bug 5299603
-        NV_PRINTF(LEVEL_INFO, "memdescTagAllocate failed for huge pages, trying again with regular ones\n");
-        memdescSetPageSize(*ppMemdescRadix3, AT_GPU, RM_PAGE_SIZE);
-        memdescTagAlloc(status,
-                NV_FB_ALLOC_RM_INTERNAL_OWNER_UNNAMED_TAG_17, (*ppMemdescRadix3));
-    }
     NV_ASSERT_OK_OR_GOTO(status, status, error_ret);
 
     // Create kernel mapping.
@@ -4888,7 +4900,7 @@ kgspSetupLibosInitArgs_IMPL
 {
     LibosMemoryRegionInitArgument *pLibosInitArgs = pKernelGsp->pLibosInitArgumentsCached;
     NvU8 idx;
-    portMemSet(pLibosInitArgs, 0, LIBOS_MEMORY_REGION_INIT_ARGUMENTS_MAX);
+    portMemSet(pLibosInitArgs, 0, LIBOS_INIT_ARGUMENTS_SIZE);
 
 
     // Add memory areas for logging each LIBOS task.
@@ -4961,6 +4973,9 @@ kgspWaitForRmInitDone_IMPL
 {
     OBJRPC *pRpc = pKernelGsp->pRpc;
 
+    pGpu->bIsRTD3Gc6D3HotTransition   = NV_FALSE;
+    pGpu->bIsRTD3GcoffD3HotTransition = NV_FALSE;
+
     //
     // Kernel RM can timeout when GSP-RM has an error condition.  Give GSP-RM
     // a chance to report the error before we pull the rug out from under it.
@@ -4977,9 +4992,32 @@ kgspWaitForRmInitDone_IMPL
     NV_ASSERT_OK_OR_RETURN(RPC_HDR->rpc_result);
 
     pGpu->gspRmInitialized = NV_TRUE;
+
+    // Set D3Hot info let Kernel-RM reports it to KMD
+    RPC_PARAMS(init_done, _v17_00);
+    NV_PRINTF(LEVEL_INFO, "GSP-RM reports bIsD3Hot = 0x%08x\n", rpc_params->bIsD3Hot);
+
+    if (IS_GPU_GC6_STATE_EXITING(pGpu))
+    {
+        // Kernel-RM reports this info in _gpuGc6ExitStateLoad
+        pGpu->bIsRTD3Gc6D3HotTransition = rpc_params->bIsD3Hot;
+    }
+    else
+    {
+        // Kernel-RM reports this info in RmSetPowerStateEx
+        pGpu->bIsRTD3GcoffD3HotTransition = rpc_params->bIsD3Hot;
+    }
+
     if (hypervisorIsVgxHyper() && pGpu->getProperty(pGpu, PDB_PROP_GPU_EXTENDED_GSP_RM_INITIALIZATION_TIMEOUT_FOR_VGX))
     {
         // Decrease timeout values for VGX driver
+        timeoutInitializeGpuDefault(&pGpu->timeoutData, pGpu);
+    }
+
+    // Temporary WAR: increase GSP timeout on GB20b, bug 5204827
+    if (IsGB20B(pGpu))
+    {
+        // Decrease timeout values
         timeoutInitializeGpuDefault(&pGpu->timeoutData, pGpu);
     }
 
@@ -5253,6 +5291,11 @@ _kgspCalculateFwHeapSize
 {
     KernelMemorySystem *pKernelMemorySystem;
     NvU32               memSizeGB;
+
+    if (IsGB20B(pGpu))
+    {
+        return kgspGetMinWprHeapSizeMB_HAL(pGpu, pKernelGsp) << 20;
+    }
 
     // For VGPU, use the static pre-calculated size
     if (pGpu->bVgpuGspPluginOffloadEnabled)
@@ -5639,5 +5682,58 @@ end:
     // clear the initialized flag.
     pKernelGsp->nocatData.initialized = NV_FALSE;
 
+    return status;
+}
+
+/*!
+* @brief Helper function for logging crashcat report to NOCAT
+*
+* @param pKernelGsp                 Pointer to KernelGsp object
+*/
+NV_STATUS
+kgspPostCrashcatReportToNocat_IMPL
+(
+    OBJGPU *pGpu,
+    KernelGsp *pKernelGsp,
+    CrashCatReport *pReport,
+    NvU32 xid
+)
+{
+    NV_STATUS status = NV_OK;
+    char buildIdString[64];
+    LibosElfNoteHeader *pBuildIdNoteHeader = pKernelGsp->pBuildIdSection;
+
+    kgspInitNocatData(pGpu, pKernelGsp, GSP_NOCAT_CRASHCAT_REPORT);
+
+    // Build id string can be used by offline decoder to decode crashcat data/addresses to symbols
+    if (pKernelGsp->pBuildIdSection != NULL)
+    {
+        portStringBufferToHex(buildIdString,
+                                sizeof(buildIdString)/sizeof(buildIdString[0]),
+                                pBuildIdNoteHeader->data + pBuildIdNoteHeader->namesz,
+                                pBuildIdNoteHeader->descsz);
+
+        prbEncAddString(&pKernelGsp->nocatData.nocatBuffer,
+                        GSP_XIDREPORT_BUILDID,
+                        &buildIdString[0]);
+    }
+
+    // ErrorCode of nocat event is used for categorizing GSP crash data collected from the field via nocat
+    // Since lowest bit of ra is always empty, we use bit 0 to store the sign bit, for
+    // differentiating task crash vs libos crash
+    // signbit of ra - 1 bit, 0
+    // ra           - (28 - 1) bits, 27:1
+    // scause       - 4 bits, 31:28
+    // stval        - 32 bits, 63:32
+    pKernelGsp->nocatData.errorCode |= (crashcatReportRa_HAL(pReport) >> 63) & 1;
+    pKernelGsp->nocatData.errorCode |= crashcatReportRa_HAL(pReport) & 0xFFFFFFE;
+    pKernelGsp->nocatData.errorCode |= (crashcatReportXcause_HAL(pReport) & 0xF) << 28;
+    pKernelGsp->nocatData.errorCode |= (crashcatReportXtval_HAL(pReport) & 0xFFFFFFFF) << 32;
+
+    prbEncAddUInt32(&pKernelGsp->nocatData.nocatBuffer, GSP_XIDREPORT_XID, xid);
+    prbEncAddUInt32(&pKernelGsp->nocatData.nocatBuffer, GSP_XIDREPORT_GPUINSTANCE, gpuGetInstance(pGpu));
+    crashcatReportLogToProtobuf_HAL(pReport, &pKernelGsp->nocatData.nocatBuffer);
+
+    status = kgspPostNocatData(pGpu, pKernelGsp, osGetTimestamp());
     return status;
 }

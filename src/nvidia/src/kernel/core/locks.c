@@ -658,6 +658,7 @@ static void _gpuLocksAcquireDisableInterrupts(NvU32 gpuInst, NvU32 flags)
         Intr *pIntr = GPU_GET_INTR(pGpu);
         NvBool isIsr = !!(flags & GPU_LOCK_FLAGS_COND_ACQUIRE);
         NvBool bBcEnabled = gpumgrGetBcEnabledStatus(pGpu);
+        KernelDisplay  *pKernelDisplay = GPU_GET_KERNEL_DISPLAY(pGpu);
 
         // Always disable intrs for cond code
         gpumgrSetBcEnabledStatus(pGpu, NV_FALSE);
@@ -673,7 +674,7 @@ static void _gpuLocksAcquireDisableInterrupts(NvU32 gpuInst, NvU32 flags)
         osDisableInterrupts(pGpu, isIsr);
 
         if ((pIntr != NULL) && pIntr->getProperty(pIntr, PDB_PROP_INTR_USE_INTR_MASK_FOR_LOCKING) &&
-             (isIsr == NV_FALSE) )
+            ((isIsr == NV_FALSE) || (pKernelDisplay != NULL && pKernelDisplay->getProperty(pKernelDisplay, PDB_PROP_KDISP_HAS_SEPARATE_LOW_LATENCY_LINE))) )
         {
             NvU64 oldIrql;
             NvU32 intrMaskFlags;
@@ -691,6 +692,8 @@ static void _gpuLocksAcquireDisableInterrupts(NvU32 gpuInst, NvU32 flags)
             // interrupt handling after this, so we don't need more top half
             // interrupts preventing it from running. Removing the isIsr check
             // results in slight perf degredation.
+            // Attempt to do so if we have a separate interrupt line which
+            // keeps the interrupts separate
             //
             // This originally also done to allow the interrupt to be read in the
             // NV_PMC_INTR_0 status register, but that is no longer required. 
@@ -1570,7 +1573,8 @@ static void _gpuLocksReleaseHandleDeferredWork(NvU32 gpuMask)
                 {
                     kdispServiceLowLatencyIntrs_HAL(pGpu, pKernelDisplay,
                                                     0,
-                                                    VBLANK_STATE_PROCESS_ALL_CALLBACKS,
+                                                    (VBLANK_STATE_PROCESS_IMMEDIATE |
+                                                    VBLANK_STATE_PROCESS_ALL_CALLBACKS),
                                                     NULL /* threadstate */,
                                                     NULL /* vblankIntrServicedHeadMask */,
                                                     &intrDispPending);

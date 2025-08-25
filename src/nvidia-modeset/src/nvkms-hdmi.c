@@ -401,7 +401,7 @@ static void SendVideoInfoFrame(const NVDispEvoRec *pDispEvo,
 {
     const NVDevEvoRec *pDevEvo = pDispEvo->pDevEvo;
     NvBool hdTimings = pInfoFrameState->hdTimings;
-    NVT_VIDEO_INFOFRAME_CTRL videoCtrl = pInfoFrameState->ctrl;
+    NVT_VIDEO_INFOFRAME_CTRL videoCtrl = pInfoFrameState->videoCtrl;
     NVT_VIDEO_INFOFRAME VideoInfoFrame;
     NVT_STATUS status;
 
@@ -461,6 +461,50 @@ SendHDMI3DVendorSpecificInfoFrame(const NVDispEvoRec *pDispEvo,
     if (!pHeadState->timings.hdmi3D) {
         pDevEvo->hal->DisableHdmiInfoFrame(pDispEvo, head,
                                            NVT_INFOFRAME_TYPE_VENDOR_SPECIFIC);
+        return;
+    }
+
+    status = NvTiming_ConstructVendorSpecificInfoframe(pEdidInfo,
+                                                       &vendorCtrl,
+                                                       &vendorInfoFrame);
+    if (status != NVT_STATUS_SUCCESS) {
+        nvEvoLogDispDebug(pDispEvo, EVO_LOG_ERROR,
+                "Error in constructing Vendor Specific InfoFrame");
+        return;
+    }
+
+    pDevEvo->hal->SendHdmiInfoFrame(
+        pDispEvo,
+        head,
+        NV_EVO_INFOFRAME_TRANSMIT_CONTROL_EVERY_FRAME,
+        &vendorInfoFrame.Header,
+        (/* header length */ sizeof(vendorInfoFrame.Header) +
+         /* payload length */ vendorInfoFrame.Header.length),
+        TRUE /* needChecksum */);
+}
+
+/*
+ * SendHDMIVendorSpecificInfoFrame() - Construct vendor specific infoframe
+ * using provided EDID and call SendInfoFrame() to send it to RM.
+ */
+
+static void
+SendHDMIVendorSpecificInfoFrame(const NVDispEvoRec *pDispEvo,
+                                const NvU32 head,
+                                const NVDispHeadInfoFrameStateEvoRec *pInfoFrameState,
+                                NVT_EDID_INFO *pEdidInfo)
+{
+    const NVDevEvoRec *pDevEvo                    = pDispEvo->pDevEvo;
+    const NVDispHeadStateEvoRec *pHeadState       = &pDispEvo->headState[head];
+    NVT_VENDOR_SPECIFIC_INFOFRAME_CTRL vendorCtrl = pInfoFrameState->vendorCtrl;
+    NVT_VENDOR_SPECIFIC_INFOFRAME vendorInfoFrame;
+    NVT_STATUS status;
+
+    if (!vendorCtrl.Enable) {
+        return;
+    }
+
+    if (pHeadState->timings.hdmi3D) {
         return;
     }
 
@@ -558,6 +602,8 @@ void nvUpdateHdmiInfoFrames(const NVDispEvoRec *pDispEvo,
                             const NVDispHeadInfoFrameStateEvoRec *pInfoFrameState,
                             NVDpyEvoRec *pDpyEvo)
 {
+    NVDevEvoPtr pDevEvo = pDispEvo->pDevEvo;
+
     if (!nvDpyIsHdmiEvo(pDpyEvo)) {
         return;
     }
@@ -575,9 +621,16 @@ void nvUpdateHdmiInfoFrames(const NVDispEvoRec *pDispEvo,
                        pInfoFrameState,
                        &pDpyEvo->parsedEdid.info);
 
-    SendHDMI3DVendorSpecificInfoFrame(pDispEvo,
-                                      head,
-                                      &pDpyEvo->parsedEdid.info);
+    if (!pDevEvo->isSOCDisplay) {
+        SendHDMI3DVendorSpecificInfoFrame(pDispEvo,
+                                          head,
+                                          &pDpyEvo->parsedEdid.info);
+    } else {
+        SendHDMIVendorSpecificInfoFrame(pDispEvo,
+                                        head,
+                                        pInfoFrameState,
+                                        &pDpyEvo->parsedEdid.info);
+    }
 
     SendHDRInfoFrame(pDispEvo,
                      head,
@@ -2031,60 +2084,30 @@ NvBool nvHdmiDpySupportsFrl(const NVDpyEvoRec *pDpyEvo)
     return TRUE;
 }
 
-NvBool nvHdmiIsTmdsPossible(const NVDpyEvoRec *pDpyEvo,
-                            const NVHwModeTimingsEvo *pHwTimings,
-                            const NVDpyAttributeColor *pDpyColor)
+NvU32 nvHdmiGetEffectivePixelClockKHz(const NVDpyEvoRec *pDpyEvo,
+                                       const NVHwModeTimingsEvo *pHwTimings,
+                                       const NVDpyAttributeColor *pDpyColor)
 {
-    /* For YUV420 HW mode, divide pixel clock by 2. */
     const NvU32 pixelClock = (pHwTimings->yuv420Mode == NV_YUV420_MODE_HW) ?
         (pHwTimings->pixelClock / 2) : pHwTimings->pixelClock;
-
-    ct_assert(NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_BPC_10 ==
-              NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_BPC_MAX);
 
     nvAssert((pHwTimings->yuv420Mode == NV_YUV420_MODE_NONE) ||
                 (pDpyColor->format ==
                  NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_SPACE_YCbCr420));
     nvAssert(nvDpyIsHdmiEvo(pDpyEvo));
-
-    /*
-     * HDMI requires 8+ BPC, enforced via nvDpyGetOutputColorFormatInfo() and
-     * IsColorBpcSupported(), so just assert instead of handling < 8 BPC.
-     */
     nvAssert(pDpyColor->bpc >= NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_BPC_8);
 
-    /* For YCbCr422, compare without adjusting maximum pixel clock despite BPC. */
-    if (pDpyColor->format == NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_SPACE_YCbCr422) {
-        return (pixelClock <= pDpyEvo->maxSingleLinkPixelClockKHz);
+    /* YCbCr422 does not change the effective pixel clock. */
+    if (pDpyColor->format ==
+            NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_SPACE_YCbCr422) {
+        return pixelClock;
     }
 
     /*
-     * For 10 BPC, compare with hardware reduced limit if applicable, otherwise
-     * adjust maximum pixel clock by a ratio of 8/10 BPC.
+     * For > 8 BPC, the effective pixel clock is adjusted upwards according to
+     * the ratio of the given BPC and 8 BPC.
      */
-    if (pDpyColor->bpc == NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_BPC_10) {
-        NvU32 hdmiTmds10BpcMaxPClkKHz =
-            pDpyEvo->pDispEvo->pDevEvo->caps.hdmiTmds10BpcMaxPClkMHz * 1000UL;
-        NvU32 adjustedMaxPixelClock =
-            (pDpyEvo->maxSingleLinkPixelClockKHz * 4ULL) / 5ULL;
-
-        /* Pixel clock must satisfy hdmiTmds10BpcMaxPClkKHz, if applicable. */
-        if ((hdmiTmds10BpcMaxPClkKHz > 0) &&
-            (pixelClock > hdmiTmds10BpcMaxPClkKHz)) {
-            return FALSE;
-        }
-
-        /* Pixel clock must also satisfy adjustedMaxPixelClock. */
-        if (pixelClock > adjustedMaxPixelClock) {
-            return FALSE;
-        }
-
-        return TRUE;
-    }
-
-    /* For 8 BPC, compare without adjusting maximum pixel clock. */
-    nvAssert(pDpyColor->bpc == NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_BPC_8);
-    return (pixelClock <= pDpyEvo->maxSingleLinkPixelClockKHz);
+    return ((pixelClock * pDpyColor->bpc) / 8ULL);
 }
 
 static NvU64 GetHdmiFrlLinkRate(HDMI_FRL_DATA_RATE frlRate)
@@ -2146,7 +2169,8 @@ static NvBool nvHdmiFrlQueryConfigOneBpc(
 
     nvAssert(nvDpyIsHdmiEvo(pDpyEvo));
     nvAssert(nvHdmiDpySupportsFrl(pDpyEvo));
-    nvAssert(!nvHdmiIsTmdsPossible(pDpyEvo, pHwTimings, pDpyColor));
+    nvAssert(nvHdmiGetEffectivePixelClockKHz(pDpyEvo, pHwTimings, pDpyColor) >
+                pDpyEvo->maxSingleLinkPixelClockKHz);
 
     /* See if we can find an NVT_TIMING for this mode from the EDID. */
     pNvtTiming = nvFindEdidNVT_TIMING(pDpyEvo, pModeTimings, pValidationParams);
@@ -2200,21 +2224,32 @@ static NvBool nvHdmiFrlQueryConfigOneBpc(
             return FALSE;
     }
 
-    /* TODO: support YUV/YCbCr 444 and 422 packing modes. */
-    switch (pModeTimings->yuv420Mode) {
-        case NV_YUV420_MODE_NONE:
+    switch (pDpyColor->format) {
+        case NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_SPACE_RGB:
             videoTransportInfo.packing = HDMI_PIXEL_PACKING_RGB;
             break;
-        case NV_YUV420_MODE_SW:
-            /*
-             * Don't bother implementing this with FRL.
-             * HDMI FRL and HW YUV420 support were both added in nvdisplay 4.0
-             * hardware, so if the hardware supports FRL it should support
-             * YUV420_MODE_HW.
-             */
-            return FALSE;
-        case NV_YUV420_MODE_HW:
-            videoTransportInfo.packing = HDMI_PIXEL_PACKING_YCbCr420;
+        case NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_SPACE_YCbCr422:
+            nvAssert(pDevEvo->hal->caps.supportsYCbCr422OverHDMIFRL);
+            videoTransportInfo.packing = HDMI_PIXEL_PACKING_YCbCr422;
+            break;
+        case NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_SPACE_YCbCr444:
+            videoTransportInfo.packing = HDMI_PIXEL_PACKING_YCbCr444;
+            break;
+        case NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_SPACE_YCbCr420:
+            switch (pModeTimings->yuv420Mode) {
+                case NV_YUV420_MODE_NONE:
+                case NV_YUV420_MODE_SW:
+                    /*
+                     * Don't bother implementing this with FRL.
+                     * HDMI FRL and HW YUV420 support were both added in nvdisplay 4.0
+                     * hardware, so if the hardware supports FRL it should support
+                     * YUV420_MODE_HW.
+                     */
+                    return FALSE;
+                case NV_YUV420_MODE_HW:
+                    videoTransportInfo.packing = HDMI_PIXEL_PACKING_YCbCr420;
+                    break;
+            }
             break;
     }
 

@@ -1497,9 +1497,6 @@ NV_STATUS vgpuGspSetupBuffers(OBJGPU *pGpu)
         return NV_ERR_NOT_SUPPORTED;
     }
 
-    // Modifying the DMA address size to the value supported by the hardware
-    osDmaSetAddressSize(pGpu->pOsGpuInfo, gpuarchGetSystemPhysAddrWidth_HAL(gpuGetArch(pGpu)));
-
     rpcSendMessage_FNPTR(pVGpu->pRpc) = _rpcSendMessage_VGPUGSP;
     rpcRecvPoll_FNPTR(pVGpu->pRpc)    = _rpcRecvPoll_VGPUGSP;
 
@@ -1864,7 +1861,7 @@ static NV_STATUS _issueRpcAndWait(OBJGPU *pGpu, OBJRPC *pRpc)
     {
         NV_PRINTF_COND(pRpc->bQuietPrints, LEVEL_INFO, LEVEL_ERROR,
             "rpcSendMessage failed with status 0x%08x for fn %d!\n",
-            status, vgpu_rpc_message_header_v->function);
+            status, expectedFunc);
         //
         // It has been observed that returning NV_ERR_BUSY_RETRY in a bad state (RPC
         // buffers full and not being serviced) can make things worse, i.e. turn RPC
@@ -1875,7 +1872,7 @@ static NV_STATUS _issueRpcAndWait(OBJGPU *pGpu, OBJRPC *pRpc)
     }
 
     if ((IS_VIRTUAL(pGpu)) && (pVGpu->bGspPlugin) && (pVGpu->gspHibernateShrdBufInfo.pfn != 0) &&
-        (vgpu_rpc_message_header_v->function == NV_VGPU_MSG_FUNCTION_SAVE_HIBERNATION_DATA))
+        (expectedFunc == NV_VGPU_MSG_FUNCTION_SAVE_HIBERNATION_DATA))
     {
         NvU64 available_data = _gspHibernationBufAvailableData(pGpu, pVGpu);
 
@@ -1911,7 +1908,7 @@ static NV_STATUS _issueRpcAndWait(OBJGPU *pGpu, OBJRPC *pRpc)
     }
 
     if ((IS_VIRTUAL(pGpu)) && (pVGpu->bGspPlugin) && (pVGpu->gspHibernateShrdBufInfo.pfn != 0) &&
-        (vgpu_rpc_message_header_v->function == NV_VGPU_MSG_FUNCTION_RESTORE_HIBERNATION_DATA))
+        (expectedFunc == NV_VGPU_MSG_FUNCTION_RESTORE_HIBERNATION_DATA))
     {
         NvU64 bytes_rem;
         NvU64 free_space = 0;
@@ -1966,13 +1963,13 @@ static NV_STATUS _issueRpcAndWait(OBJGPU *pGpu, OBJRPC *pRpc)
         {
             NV_PRINTF_COND(pRpc->bQuietPrints, LEVEL_INFO, LEVEL_ERROR,
                 "rpcRecvPoll timedout for fn %d!\n",
-                 vgpu_rpc_message_header_v->function);
+                 expectedFunc);
         }
         else
         {
             NV_PRINTF_COND(pRpc->bQuietPrints, LEVEL_INFO, LEVEL_ERROR,
                 "rpcRecvPoll failed with status 0x%08x for fn %d!\n",
-                 status, vgpu_rpc_message_header_v->function);
+                 status, expectedFunc);
         }
         return status;
     }
@@ -1989,7 +1986,7 @@ static NV_STATUS _issueRpcAndWait(OBJGPU *pGpu, OBJRPC *pRpc)
         NV_PRINTF_COND(pRpc->bQuietPrints, LEVEL_INFO, LEVEL_WARNING,
                        "RPC failed with status 0x%08x for fn %d!\n",
                        vgpu_rpc_message_header_v->rpc_result,
-                       vgpu_rpc_message_header_v->function);
+                       expectedFunc);
 
         if (vgpu_rpc_message_header_v->rpc_result < DRF_BASE(NV_VGPU_MSG_RESULT__VMIOP))
             return vgpu_rpc_message_header_v->rpc_result;
@@ -2003,6 +2000,7 @@ static NV_STATUS _issueRpcAndWait(OBJGPU *pGpu, OBJRPC *pRpc)
 static NV_STATUS _issueRpcAsync(OBJGPU *pGpu, OBJRPC *pRpc)
 {
     NV_STATUS status;
+    NvU32     expectedFunc  = vgpu_rpc_message_header_v->function;
 
     // should not be called in broadcast mode
     NV_ASSERT_OR_RETURN(!gpumgrGetBcEnabledStatus(pGpu), NV_ERR_INVALID_STATE);
@@ -2011,7 +2009,7 @@ static NV_STATUS _issueRpcAsync(OBJGPU *pGpu, OBJRPC *pRpc)
     if (status != NV_OK)
     {
         NV_PRINTF(LEVEL_ERROR, "rpcSendMessage failed with status 0x%08x for fn %d!\n",
-                  status, vgpu_rpc_message_header_v->function);
+                  status, expectedFunc);
         NV_ASSERT(0);
         //
         // It has been observed that returning NV_ERR_BUSY_RETRY in a bad state (RPC
@@ -2124,12 +2122,12 @@ static NV_STATUS _issueRpcLarge
         if (nvStatus == NV_ERR_TIMEOUT)
         {
             NV_PRINTF(LEVEL_ERROR, "rpcRecvPoll timedout for fn %d!\n",
-                      vgpu_rpc_message_header_v->function);
+                      expectedFunc);
         }
         else
         {
             NV_PRINTF(LEVEL_ERROR, "rpcRecvPoll failed with status 0x%08x for fn %d!\n",
-                      nvStatus, vgpu_rpc_message_header_v->function);
+                      nvStatus, expectedFunc);
         }
         NV_ASSERT(0);
         return nvStatus;
@@ -2158,13 +2156,13 @@ static NV_STATUS _issueRpcLarge
                 {
                     NV_PRINTF(LEVEL_ERROR,
                               "rpcRecvPoll timedout for fn %d continuation record (remainingSize=0x%x)!\n",
-                              vgpu_rpc_message_header_v->function, remainingSize);
+                              expectedFunc, remainingSize);
                 }
                 else
                 {
                     NV_PRINTF(LEVEL_ERROR,
                               "rpcRecvPoll failed with status 0x%08x for fn %d continuation record! (remainingSize=0x%x)\n",
-                              nvStatus, vgpu_rpc_message_header_v->function, remainingSize);
+                              nvStatus, expectedFunc, remainingSize);
                 }
                 NV_ASSERT(0);
                 return nvStatus;
@@ -2192,7 +2190,7 @@ static NV_STATUS _issueRpcLarge
     {
         NV_PRINTF(LEVEL_WARNING, "RPC failed with status 0x%08x for fn %d!\n",
                   vgpu_rpc_message_header_v->rpc_result,
-                  vgpu_rpc_message_header_v->function);
+                  expectedFunc);
 
         if (vgpu_rpc_message_header_v->rpc_result < DRF_BASE(NV_VGPU_MSG_RESULT__VMIOP))
             return vgpu_rpc_message_header_v->rpc_result;
@@ -4355,7 +4353,6 @@ NV_STATUS rpcDupObject_v03_00(OBJGPU *pGpu, OBJRPC *pRpc, NvHandle hClient, NvHa
             categoryClassId = pMemory->categoryClassId;
 
             if ((categoryClassId == NV01_MEMORY_LOCAL_USER) ||
-                (categoryClassId == NV01_MEMORY_FLA) ||
                 (categoryClassId == NV50_MEMORY_VIRTUAL) ||
                 (categoryClassId == NV01_MEMORY_SYSTEM) ||
                 (categoryClassId == NV01_MEMORY_SYSTEM_OS_DESCRIPTOR))
@@ -4819,9 +4816,6 @@ NV_STATUS rpcDmaControl_wrapper(OBJGPU *pGpu, OBJRPC *pRpc, NvHandle hClient, Nv
 
         case NV2080_CTRL_CMD_GSP_GET_LIBOS_HEAP_STATS:
             return rpcCtrlSubdeviceGetLibosHeapStats_HAL(pGpu, pRpc, pParamStructPtr);
-
-        case NV2080_CTRL_CMD_INTERNAL_GPU_CHECK_CTS_ID_VALID:
-            return rpcCtrlCmdInternalGpuCheckCtsIdValid_HAL(pGpu, pRpc, hClient, hObject, pParamStructPtr);
 
         default:
         {
@@ -8010,34 +8004,6 @@ NV_STATUS rpcCtrlGetNvlinkStatus_v28_09(OBJGPU *pGpu, OBJRPC *pRpc, NvHandle hCl
     return status;
 }
 
-NV_STATUS rpcCtrlGetNvlinkStatus_v2B_11(OBJGPU *pGpu, OBJRPC *pRpc, NvHandle hClient, NvHandle hObject, void *pParamStructPtr)
-{
-    NV_STATUS status;
-    NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS *pParams = (NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS *)pParamStructPtr;
-    rpc_ctrl_get_nvlink_status_v2B_11 *rpc_params = &rpc_message->ctrl_get_nvlink_status_v2B_11;
-
-    status = rpcWriteCommonHeader(pGpu,
-                                  pRpc,
-                                  NV_VGPU_MSG_FUNCTION_CTRL_GET_NVLINK_STATUS,
-                                  sizeof(rpc_ctrl_get_nvlink_status_v2B_11));
-    if (status != NV_OK)
-        return status;
-
-    rpc_params->hClient = hClient;
-    rpc_params->hObject = hObject;
-
-    status = serialize_NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS_v2B_11(pParams, (NvU8 *) &rpc_params->ctrlParams, 0, NULL);
-    if (status != NV_OK)
-        return status;
-
-    status = _issueRpcAndWait(pGpu, pRpc);
-    if (status != NV_OK)
-        return status;
-
-    status = deserialize_NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS_v2B_11(pParams, (NvU8 *) &rpc_params->ctrlParams, 0, NULL);
-    return status;
-}
-
 NV_STATUS rpcCtrlGetP2pCaps_v1F_0D(OBJGPU *pGpu, OBJRPC *pRpc, NvHandle hClient, NvHandle hObject, void *pParamStructPtr)
 {
     NV_STATUS status;
@@ -8504,35 +8470,6 @@ NV_STATUS rpcCtrlGpuGetInfoV2_v2B_0C(OBJGPU *pGpu, OBJRPC *pRpc, NvHandle hClien
     return status;
 }
 
-NV_STATUS rpcCtrlGpuGetInfoV2_v2B_13(OBJGPU *pGpu, OBJRPC *pRpc, NvHandle hClient,
-                                     NvHandle hObject, void *pParamStructPtr)
-{
-    NV_STATUS status;
-    NV2080_CTRL_GPU_GET_INFO_V2_PARAMS *pParams = (NV2080_CTRL_GPU_GET_INFO_V2_PARAMS *)pParamStructPtr;
-    rpc_ctrl_gpu_get_info_v2_v2B_13 *rpc_params = &rpc_message->ctrl_gpu_get_info_v2_v2B_13;
-
-    status = rpcWriteCommonHeader(pGpu,
-                                  pRpc,
-                                  NV_VGPU_MSG_FUNCTION_CTRL_GPU_GET_INFO_V2,
-                                  sizeof(rpc_ctrl_gpu_get_info_v2_v2B_13));
-    if (status != NV_OK)
-        return status;
-
-    rpc_params->hClient = hClient;
-    rpc_params->hObject = hObject;
-
-    status = serialize_NV2080_CTRL_GPU_GET_INFO_V2_PARAMS_v2B_13(pParams, (NvU8 *) &rpc_params->params, 0, NULL);
-    if (status != NV_OK)
-        return status;
-
-    status = _issueRpcAndWait(pGpu, pRpc);
-    if (status != NV_OK)
-        return status;
-
-    status = deserialize_NV2080_CTRL_GPU_GET_INFO_V2_PARAMS_v2B_13(pParams, (NvU8 *) &rpc_params->params, 0, NULL);
-    return status;
-}
-
 NV_STATUS rpcCtrlGpuMigratableOps_v21_07(OBJGPU *pGpu, OBJRPC *pRpc, NvHandle hClient, NvHandle hObject, void *pParamStructPtr)
 {
     NV_STATUS status;
@@ -8962,7 +8899,7 @@ NV_STATUS rpcPerfGetLevelInfo_v2B_0D(OBJGPU *pGpu,
     NvU32 i;
 
     if (params->perfGetClkInfoListSize > NV2080_CTRL_PERF_CLK_MAX_DOMAINS_v2B_0D)
-    {   
+    {
         NV_PRINTF(LEVEL_ERROR,
                   "NVRM_RPC: PerfGetLevelInfo : List Size Exceeded for perfGetClkInfoList, currentSize:  %u (maxAllowedSize: %u)\n",
                   params->perfGetClkInfoListSize, NV2080_CTRL_PERF_CLK_MAX_DOMAINS_v2B_0D);
@@ -8978,10 +8915,10 @@ NV_STATUS rpcPerfGetLevelInfo_v2B_0D(OBJGPU *pGpu,
     rpc_buffer_params->hClient                = hClient;
     rpc_buffer_params->hObject                = hObject;
 
-    //Copy values to new RmCtrl Params from Old RmCtrl. 
+    //Copy values to new RmCtrl Params from Old RmCtrl.
     pParams.level                  = params->level;
     pParams.flags                  = params->flags;
-    pParams.perfGetClkInfoListSize = params->perfGetClkInfoListSize;  
+    pParams.perfGetClkInfoListSize = params->perfGetClkInfoListSize;
 
     //Copy List params to RmCtrl Params.
     if (pPerfClkInfos)
@@ -8996,13 +8933,13 @@ NV_STATUS rpcPerfGetLevelInfo_v2B_0D(OBJGPU *pGpu,
             pParams.perfGetClkInfoList[i].maxFreq     = pPerfClkInfos[i].maxFreq;
         }
     }
-    
+
     status = serialize_NV2080_CTRL_PERF_GET_LEVEL_INFO_V2_PARAMS_v2B_0D(&pParams, (NvU8 *)&(rpc_buffer_params->params), 0, NULL);
     if (status != NV_OK)
-        goto exit; 
-    
+        goto exit;
+
     status = _issueRpcAndWait(pGpu, pRpc);
-    
+
     if (status == NV_OK)
     {
         status = deserialize_NV2080_CTRL_PERF_GET_LEVEL_INFO_V2_PARAMS_v2B_0D(&pParams, (NvU8 *)&(rpc_buffer_params->params), 0, NULL);
@@ -10600,7 +10537,6 @@ NV_STATUS rpcGspSetSystemInfo_v17_00
 
         rpcInfo->bIsPrimary = pGpu->getProperty(pGpu, PDB_PROP_GPU_PRIMARY_DEVICE);
 
-        rpcInfo->bS0ixSupport = pSys->getProperty(pSys, PDB_PROP_SYS_SUPPORTS_S0IX);
 #if defined(NV_UNIX) && !RMCFG_FEATURE_MODS_FEATURES
         rpcInfo->isGridBuild = os_is_grid_supported();
 #endif
@@ -10616,11 +10552,12 @@ NV_STATUS rpcGspSetSystemInfo_v17_00
             rpcInfo->bFeatureStretchVblankCapable = pKernelDisplay->getProperty(pKernelDisplay, PDB_PROP_KDISP_FEATURE_STRETCH_VBLANK_CAPABLE);
         }
 
-       KernelFsp *pKernelFsp = GPU_GET_KERNEL_FSP(pGpu);
-       if (pKernelFsp != NULL)
-       {
-           rpcInfo->bClockBoostSupported = pKernelFsp->bClockBoostSupported;
-       }
+        KernelFsp *pKernelFsp = GPU_GET_KERNEL_FSP(pGpu);
+        if (pKernelFsp != NULL)
+        {
+            rpcInfo->bClockBoostSupported = pKernelFsp->bClockBoostSupported;
+        }
+
         if (RMCFG_FEATURE_PLATFORM_WINDOWS)
         {
             rpcInfo->bGspNocatEnabled = NV_TRUE;
@@ -11584,46 +11521,6 @@ NV_STATUS rpcCtrlSubdeviceGetLibosHeapStats_v29_02
 
     // deserialize
     status = deserialize_NV2080_CTRL_CMD_GSP_GET_LIBOS_HEAP_STATS_PARAMS_v29_02(params, (NvU8 *) &rpc_params->ctrlParams, 0, NULL);
-
-    return status;
-}
-
-NV_STATUS rpcCtrlCmdInternalGpuCheckCtsIdValid_v2B_12
-(
-    OBJGPU     *pGpu,
-    OBJRPC     *pRpc,
-    NvHandle    hClient,
-    NvHandle    hObject,
-    void        *pParamStructPtr
-)
-{
-    NV_STATUS status;
-    NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS *pParams = (NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS*) pParamStructPtr;
-    rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12 *rpc_params = &rpc_message->ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12;
-
-    status = rpcWriteCommonHeader(pGpu,
-                                  pRpc,
-                                  NV_VGPU_MSG_FUNCTION_CTRL_CMD_INTERNAL_GPU_CHECK_CTS_ID_VALID,
-                                  sizeof(rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12));
-    if (status != NV_OK)
-        return status;
-
-    rpc_params->hClient = hClient;
-    rpc_params->hObject = hObject;
-
-    status = serialize_NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS_v2B_12(pParams, (NvU8 *) &rpc_params->ctrlParams, 0, NULL);
-    if (status != NV_OK)
-        return status;
-
-    status = _issueRpcAndWait(pGpu, pRpc);
-
-    if (status != NV_OK)
-    {
-        NV_PRINTF(LEVEL_ERROR, "RPC to check CTS ID validity failed with error 0x%x\n", status);
-        return status;
-    }
-
-    status = deserialize_NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS_v2B_12(pParams, (NvU8 *) &rpc_params->ctrlParams, 0, NULL);
 
     return status;
 }

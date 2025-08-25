@@ -241,7 +241,7 @@ nvlinkCtrlCmdBusGetNvlinkCaps
     KernelMIGManager *pKernelMIGManager      = GPU_GET_KERNEL_MIG_MANAGER(pGpu);
     NvBool            bMIGNvLinkP2PSupported = ((pKernelMIGManager != NULL) &&
                                                 kmigmgrIsMIGNvlinkP2PSupported(pGpu, pKernelMIGManager));
-    NV2080_NVLINK_BIT_VECTOR localLinkMask;
+    NVLINK_BIT_VECTOR localLinkMask;
 
     // Initialize link masks to 0
     pParams->enabledLinkMask    = 0;
@@ -278,33 +278,29 @@ nvlinkCtrlCmdBusGetNvlinkCaps
                              pKernelNvlink->getProperty(pKernelNvlink, PDB_PROP_KNVLINK_UNCONTAINED_ERROR_RECOVERY_SUPPORTED),
                              pParams);
 
-        links = knvlinkGetDiscoveredLinkMask(pGpu, pKernelNvlink);
-        status = convertMaskToBitVector(links, &localLinkMask);
-        if (status != NV_OK)
+        NVLINK_BIT_VECTOR * pDiscoveredLinks = knvlinkGetDiscoveredLinkMask(pGpu, pKernelNvlink);
+        if (pDiscoveredLinks == NULL)
         {
-            NV_PRINTF(LEVEL_ERROR, "Failed to convert linkmask into bit vector! 0x%x\n", status);
-            return status;
+            NV_PRINTF(LEVEL_ERROR, "Failed to get discovered link mask!\n");
         }
 
-        status = convertBitVectorToLinkMasks(&localLinkMask,
-                                             &pParams->discoveredLinkMask,
-                                             sizeof(pParams->discoveredLinkMask),
-                                             NULL);
-        if (status != NV_OK)
+        //
+        // copy data to legacy NvU32 mask
+        // TODO: delete after clients move and the field is deprecated
+        //
         {
-            NV_PRINTF(LEVEL_ERROR, "Failed to convert bit vector to discovered link mask! 0x%x\n", status);
-            return status;
+            status = convertBitVectorToLinkMasks(pDiscoveredLinks,
+                                                &pParams->discoveredLinkMask,
+                                                sizeof(pParams->discoveredLinkMask),
+                                                NULL);
+            if (status != NV_OK)
+            {
+                NV_PRINTF(LEVEL_ERROR, "Failed to convert bit vector to discovered link mask! 0x%x\n", status);
+                return status;
+            }
         }
 
-        links = knvlinkGetDiscoveredLinkMask(pGpu, pKernelNvlink);
-        status = convertMaskToBitVector(links, &localLinkMask);
-        if (status != NV_OK)
-        {
-            NV_PRINTF(LEVEL_ERROR, "Failed to convert linkmask into bit vector! 0x%x\n", status);
-            return status;
-        }
-
-        status = convertBitVectorToLinkMasks(&localLinkMask, NULL, 0,
+        status = convertBitVectorToLinkMasks(pDiscoveredLinks, NULL, 0,
                                              &pParams->discoveredLinks);
         if (status != NV_OK)
         {
@@ -320,22 +316,28 @@ nvlinkCtrlCmdBusGetNvlinkCaps
             return status;
         }
 
-        status = convertBitVectorToLinkMasks(&localLinkMask,
-                                             &pParams->enabledLinkMask,
-                                             sizeof(pParams->enabledLinkMask),
-                                             NULL);
-        if (status != NV_OK)
+        //
+        // copy data to legacy NvU32 mask
+        // TODO: delete after clients move and the field is deprecated
+        //
         {
-            NV_PRINTF(LEVEL_ERROR, "Failed to convert bit vector to enabled link mask! 0x%x\n", status);
-            return status;
-        }
+            status = convertBitVectorToLinkMasks(&localLinkMask,
+                                                &pParams->enabledLinkMask,
+                                                sizeof(pParams->enabledLinkMask),
+                                                NULL);
+            if (status != NV_OK)
+            {
+                NV_PRINTF(LEVEL_ERROR, "Failed to convert bit vector to enabled link mask! 0x%x\n", status);
+                return status;
+            }
 
-        links = knvlinkGetEnabledLinkMask(pGpu, pKernelNvlink);
-        status = convertMaskToBitVector(links, &localLinkMask);
-        if (status != NV_OK)
-        {
-            NV_PRINTF(LEVEL_ERROR, "Failed to convert linkmask into bit vector! 0x%x\n", status);
-            return status;
+            links = knvlinkGetEnabledLinkMask(pGpu, pKernelNvlink);
+            status = convertMaskToBitVector(links, &localLinkMask);
+            if (status != NV_OK)
+            {
+                NV_PRINTF(LEVEL_ERROR, "Failed to convert linkmask into bit vector! 0x%x\n", status);
+                return status;
+            }
         }
 
         status = convertBitVectorToLinkMasks(&localLinkMask, NULL, 0,
@@ -373,7 +375,7 @@ static _getNvlinkStatus
     NvU8   tempCaps[NV2080_CTRL_NVLINK_CAPS_TBL_SIZE];
     OBJGPU *remotePeer0 = NULL;
     NvBool bPeerLink, bSysmemLink, bSwitchLink;
-    NV2080_NVLINK_BIT_VECTOR localLinkMask;
+    NVLINK_BIT_VECTOR localLinkMask;
 
     if (convertLinkMasksToBitVector(&pParams->enabledLinkMask,
                                     sizeof(pParams->enabledLinkMask),
@@ -662,7 +664,7 @@ static _getNvlinkStatus
                         KernelNvlink *pRemoteKernelNvlink = GPU_GET_KERNEL_NVLINK(remotePeer0);
                         if (pRemoteKernelNvlink)
                         {
-                            if (pRemoteKernelNvlink->discoveredLinks == 0)
+                            if (bitVectorTestAllCleared(&pRemoteKernelNvlink->discoveredLinks))
                             {
                                 // There are no links on this remote, fall back to loopback.
                                 remotePeer0 = pGpu;
@@ -764,7 +766,7 @@ subdeviceCtrlCmdBusGetNvlinkStatus_IMPL
 
             if (IS_VGPU_GSP_PLUGIN_OFFLOAD_ENABLED(pGpu))
             {
-                NV2080_NVLINK_BIT_VECTOR localLinkMask;
+                NVLINK_BIT_VECTOR localLinkMask;
 
                 status = convertLinkMasksToBitVector(&pParams->enabledLinkMask,
                                                      sizeof(pParams->enabledLinkMask),
@@ -850,7 +852,7 @@ subdeviceCtrlCmdBusGetNvlinkStatus_IMPL
     else
     {
         KernelNvlink *pKernelNvlink = GPU_GET_KERNEL_NVLINK(pGpu);
-        NV2080_NVLINK_BIT_VECTOR localLinkMask;
+        NVLINK_BIT_VECTOR localLinkMask;
         NvU64 links = 0;
 
         if (pKernelNvlink == NULL)
@@ -982,151 +984,3 @@ done:
 
     return status;
 }
-
-NV_STATUS
-convertMaskToBitVector(NvU64 inputLinkMask, NV2080_NVLINK_BIT_VECTOR *pLocalLinkMask)
-{
-    NV_STATUS status;
-
-    if (pLocalLinkMask == NULL)
-    {
-        return NV_ERR_INVALID_ARGUMENT;
-    }
-
-    status = bitVectorClrAll(pLocalLinkMask);
-    if (status != NV_OK)
-    {
-        return status;
-    }
-
-    status = bitVectorFromRaw(pLocalLinkMask, &inputLinkMask, sizeof(inputLinkMask));
-    if (status != NV_OK)
-    {
-        return status;
-    }
-
-    return NV_OK;
-}
-
-NV_STATUS
-convertBitVectorToLinkMask32(NV2080_NVLINK_BIT_VECTOR *pBitVector, NvU32 *linkMask)
-{
-    NV_STATUS status;
-    NvU64 tmpLinkMask = 0;
-
-    status = bitVectorToRaw(pBitVector, &tmpLinkMask, sizeof(tmpLinkMask));
-    if (status != NV_OK)
-    {
-        return status;
-    }
-
-    *linkMask = (NvU32) tmpLinkMask;
-
-    return NV_OK;
-}
-
-NV_STATUS
-convertBitVectorToLinkMasks(NV2080_NVLINK_BIT_VECTOR *pLocalLinkMask,
-                            void *pOutputLinkMask1, NvU32 outputLinkMask1Size,
-                            NV2080_CTRL_NVLINK_LINK_MASK *pOutputLinkMask2)
-{
-    NV_STATUS status;
-
-    if (pLocalLinkMask == NULL)
-    {
-        return NV_ERR_INVALID_ARGUMENT;
-    }
-
-    if (pOutputLinkMask1 != NULL)
-    {
-        if (outputLinkMask1Size == sizeof(NvU32))
-        {
-            status = convertBitVectorToLinkMask32(pLocalLinkMask, pOutputLinkMask1);
-            if (status != NV_OK)
-            {
-                return status;
-            }
-        }
-        else if (outputLinkMask1Size == sizeof(NvU64))
-        {
-            status = bitVectorToRaw(pLocalLinkMask, pOutputLinkMask1, outputLinkMask1Size);
-            if (status != NV_OK)
-            {
-                return status;
-            }
-        }
-        else
-        {
-            return NV_ERR_INVALID_ARGUMENT;
-        }
-    }
-
-    if (pOutputLinkMask2 != NULL)
-    {
-        status = bitVectorToRaw(pLocalLinkMask, pOutputLinkMask2->masks, sizeof(pOutputLinkMask2->masks));
-        if (status != NV_OK)
-        {
-            return status;
-        }
-
-        pOutputLinkMask2->lenMasks = sizeof(pOutputLinkMask2->masks)/sizeof(NvU64);
-    }
-
-    return NV_OK;
-}
-
-NV_STATUS
-convertLinkMasksToBitVector(const void *pLinkMask1, NvU32 linkMask1Size,
-                            const NV2080_CTRL_NVLINK_LINK_MASK *pLinkMask2,
-                            NV2080_NVLINK_BIT_VECTOR *pOutputBitVector)
-{
-    NV_STATUS status;
-    NV2080_NVLINK_BIT_VECTOR localLinkMask1;
-    NV2080_NVLINK_BIT_VECTOR localLinkMask2;
-
-    if (pOutputBitVector == NULL)
-    {
-        return NV_ERR_INVALID_ARGUMENT;
-    }
-
-    status = bitVectorClrAll(pOutputBitVector);
-    if (status != NV_OK)
-    {
-        return status;
-    }
-
-    status = bitVectorClrAll(&localLinkMask1);
-    if (status != NV_OK)
-    {
-        return status;
-    }
-
-    status = bitVectorClrAll(&localLinkMask2);
-    if (status != NV_OK)
-    {
-        return status;
-    }
-
-    if (pLinkMask1 != NULL)
-    {
-        NvU64 tmpLinkMask = 0;
-        portMemCopy(&tmpLinkMask, sizeof(tmpLinkMask), pLinkMask1, linkMask1Size);
-        status = bitVectorFromRaw(&localLinkMask1, &tmpLinkMask, sizeof(tmpLinkMask));
-        if (status != NV_OK)
-        {
-            return status;
-        }
-    }
-
-    if (pLinkMask2 != NULL)
-    {
-        status = bitVectorFromRaw(&localLinkMask2, &pLinkMask2->masks, sizeof(pLinkMask2->masks));
-        if (status != NV_OK)
-        {
-            return status;
-        }
-    }
-
-    return bitVectorOr(pOutputBitVector, &localLinkMask1, &localLinkMask2);
-}
-

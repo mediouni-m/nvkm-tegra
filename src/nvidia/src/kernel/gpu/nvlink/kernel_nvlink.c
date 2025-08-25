@@ -45,9 +45,20 @@
 #include "platform/sli/sli.h"
 #include "gpu/gpu_fabric_probe.h"
 #include "swref/common_def_nvlink.h"
+#include "gsp/gspifpub.h"
 #include "compute/imex_session_api.h"
 #include "compute/fabric.h"
 #include "mem_mgr/mem_multicast_fabric.h"
+
+#include "gpu/conf_compute/ccsl.h"
+
+#include "spdm/rmspdmvendordef.h"
+#include "gpu/spdm/spdm.h"
+#include "kernel/gpu/spdm/libspdm_includes.h"
+#include "hal/library/cryptlib.h"
+
+static NV_STATUS _knvlinkRefreshEncryptionKeys(OBJGPU *, KernelNvlink *, NvU8 *, NvU32, sessionKeyRefreshStage, NvU8);
+static NV_STATUS _knvlinkSendEncryptionKeys(OBJGPU *, KernelNvlink *, NvU8 *, NvU32);
 
 /*!
  * @brief Is NVLINK topology forced? NVLink topology is considered
@@ -748,7 +759,7 @@ knvlinkInbandMsgCallbackDispatcher_WORKITEM
     if (pCb == NULL)
     {
         NV_PRINTF(LEVEL_ERROR,
-                  "No Callback Registered for type %d. Dropping the msg\n", 
+                  "No Callback Registered for type %d. Dropping the msg\n",
                   pHeader->type);
         return;
     }
@@ -867,17 +878,19 @@ knvlinkGetEnabledLinkMask_IMPL
 /*!
  * @brief Return the mask of links discovered on the system
  *
- * @param[in] pGpu           OBJGPU pointer
- * @param[in] pKernelNvlink  KernelNvlink pointer
+ * @param[in]  pGpu           OBJGPU pointer
+ * @param[in]  pKernelNvlink  KernelNvlink pointer
+ * @return     Returns back a NVLINK_BIT_VECTOR *
+ *              caller must check value is non-NULL
  */
-NvU64
+NVLINK_BIT_VECTOR *
 knvlinkGetDiscoveredLinkMask_IMPL
 (
-    OBJGPU       *pGpu,
-    KernelNvlink *pKernelNvlink
+    OBJGPU            *pGpu,
+    KernelNvlink      *pKernelNvlink
 )
 {
-    return KNVLINK_GET_MASK(pKernelNvlink, discoveredLinks, 64);
+    return &(pKernelNvlink->discoveredLinks);
 }
 
 /*!
@@ -1322,7 +1335,7 @@ knvlinkDetectNvswitchProxy_IMPL
         return;
     }
 
-    if (pKernelNvlink->discoveredLinks == 0)
+    if (bitVectorTestAllCleared(&pKernelNvlink->discoveredLinks))
     {
         return;
     }
@@ -1527,19 +1540,22 @@ knvlinkSyncLinkMasksAndVbiosInfo_IMPL
 )
 {
     NV_STATUS status = NV_OK;
-    NV2080_NVLINK_BIT_VECTOR localLinkMaskBitVector;
+    NVLINK_BIT_VECTOR localLinkMaskBitVector;
 
     NV2080_CTRL_NVLINK_SYNC_LINK_MASKS_AND_VBIOS_INFO_PARAMS params;
 
     portMemSet(&params, 0, sizeof(params));
 
-    params.discoveredLinks     = pKernelNvlink->discoveredLinks;
+    params.discoveredLinks     = KNVLINK_BITVECTOR_TO_MASK(pKernelNvlink, discoveredLinks, 64);
     params.connectedLinksMask  = pKernelNvlink->connectedLinksMask;
     params.bridgeSensableLinks = pKernelNvlink->bridgeSensableLinks;
     params.bridgedLinks        = pKernelNvlink->bridgedLinks;
 
-    params.discoveredLinkMasks.masks[0] = pKernelNvlink->discoveredLinks;
-    params.discoveredLinkMasks.lenMasks = 1;
+    // Convert from NVLINK_BIT_VECTOR to RMCTRL mask
+    NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+        convertBitVectorToLinkMasks(&pKernelNvlink->discoveredLinks, NULL,
+                                    0, &params.discoveredLinkMasks));
+
     params.connectedLinks.masks[0] = pKernelNvlink->connectedLinksMask;
     params.connectedLinks.lenMasks = 1;
     params.bridgeSensableLinkMasks.masks[0] = pKernelNvlink->bridgeSensableLinks;
@@ -1557,20 +1573,30 @@ knvlinkSyncLinkMasksAndVbiosInfo_IMPL
                                  NV2080_CTRL_CMD_NVLINK_SYNC_LINK_MASKS_AND_VBIOS_INFO,
                                  (void *)&params, sizeof(params));
 
-    convertLinkMasksToBitVector(&params.vbiosDisabledLinkMask, sizeof(params.vbiosDisabledLinkMask),
-                                &params.vbiosDisabledLinks, &localLinkMaskBitVector);
-    convertBitVectorToLinkMasks(&localLinkMaskBitVector, &pKernelNvlink->vbiosDisabledLinkMask,
-                                sizeof(pKernelNvlink->vbiosDisabledLinkMask), NULL);
+    NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+        convertLinkMasksToBitVector(&params.vbiosDisabledLinkMask, sizeof(params.vbiosDisabledLinkMask),
+                                    &params.vbiosDisabledLinks, &localLinkMaskBitVector));
+
+    NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+        convertBitVectorToLinkMasks(&localLinkMaskBitVector, &pKernelNvlink->vbiosDisabledLinkMask,
+                                    sizeof(pKernelNvlink->vbiosDisabledLinkMask), NULL));
+
     bitVectorClrAll(&localLinkMaskBitVector);
-    convertLinkMasksToBitVector(&params.initializedLinks, sizeof(params.initializedLinks),
-                                &params.initializedLinkMasks, &localLinkMaskBitVector);
-    convertBitVectorToLinkMasks(&localLinkMaskBitVector, &pKernelNvlink->initializedLinks,
-                                sizeof(pKernelNvlink->initializedLinks), NULL);
+    NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+        convertLinkMasksToBitVector(&params.initializedLinks, sizeof(params.initializedLinks),
+                                    &params.initializedLinkMasks, &localLinkMaskBitVector));
+    NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+        convertBitVectorToLinkMasks(&localLinkMaskBitVector, &pKernelNvlink->initializedLinks,
+                                    sizeof(pKernelNvlink->initializedLinks), NULL));
+
     bitVectorClrAll(&localLinkMaskBitVector);
-    convertLinkMasksToBitVector(&params.initDisabledLinksMask, sizeof(params.initDisabledLinksMask),
-                                &params.initDisabledLinks, &localLinkMaskBitVector);
-    convertBitVectorToLinkMasks(&localLinkMaskBitVector, &pKernelNvlink->initDisabledLinksMask,
-                                sizeof(pKernelNvlink->initDisabledLinksMask), NULL);
+    NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+        convertLinkMasksToBitVector(&params.initDisabledLinksMask, sizeof(params.initDisabledLinksMask),
+                                    &params.initDisabledLinks, &localLinkMaskBitVector));
+    NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+        convertBitVectorToLinkMasks(&localLinkMaskBitVector, &pKernelNvlink->initDisabledLinksMask,
+                                    sizeof(pKernelNvlink->initDisabledLinksMask), NULL));
+
     pKernelNvlink->bEnableSafeModeAtLoad = params.bEnableSafeModeAtLoad;
     pKernelNvlink->bEnableTrainingAtLoad = params.bEnableTrainingAtLoad;
 
@@ -1808,7 +1834,12 @@ knvlinkCopyNvlinkDeviceInfo_IMPL
     pKernelNvlink->ioctrlMask        = pNvlinkInfoParams->ioctrlMask;
     pKernelNvlink->ioctrlNumEntries  = pNvlinkInfoParams->ioctrlNumEntries;
     pKernelNvlink->ioctrlSize        = pNvlinkInfoParams->ioctrlSize;
-    pKernelNvlink->discoveredLinks   = pNvlinkInfoParams->discoveredLinks;
+
+    NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+            convertLinkMasksToBitVector(NULL, 0U,
+                                        &pNvlinkInfoParams->discoveredLinks,
+                                        &pKernelNvlink->discoveredLinks));
+
     pKernelNvlink->ipVerNvlink       = pNvlinkInfoParams->ipVerNvlink;
     pKernelNvlink->maxSupportedLinks = pNvlinkInfoParams->maxSupportedLinks;
 
@@ -1919,7 +1950,7 @@ knvlinkSetupTopologyForForcedConfig_IMPL
     for (i = 0; i < NVLINK_MAX_LINKS_SW; i++)
     {
         // Filter against the links discovered from IOCTRL
-        if (!(pKernelNvlink->discoveredLinks & NVBIT64(i)))
+        if (!(bitVectorTest(&pKernelNvlink->discoveredLinks, i) ))
             continue;
 
         // The physical link is guaranteed valid in all cases
@@ -1981,7 +2012,7 @@ knvlinkSetupTopologyForForcedConfig_IMPL
     }
 
     // Update enabledLinks mask with the mask of forced link configurations
-    pKernelNvlink->enabledLinks = KNVLINK_GET_MASK(pKernelNvlink, discoveredLinks, 64) &
+    pKernelNvlink->enabledLinks = KNVLINK_BITVECTOR_TO_MASK(pKernelNvlink, discoveredLinks, 64) &
                                   KNVLINK_GET_MASK(pKernelNvlink, registryLinkMask, 64);
 
     return NV_OK;
@@ -2097,7 +2128,7 @@ knvlinkProcessInitDisabledLinks_IMPL
     NV2080_CTRL_NVLINK_LINK_MASK links = {0};
     NvBool    bSkipHwNvlinkDisable = 0;
     NV_STATUS status               = NV_OK;
-    NV2080_NVLINK_BIT_VECTOR localLinkMask;
+    NVLINK_BIT_VECTOR localLinkMask;
 
     NV2080_CTRL_NVLINK_PROCESS_INIT_DISABLED_LINKS_PARAMS params = {0};
 
@@ -2232,7 +2263,7 @@ knvlinkFatalErrorRecovery_WORKITEM
     {
         NVLINK_UNCONTAINED_ERROR_RECOVERY_INFO *pInfo = (NVLINK_UNCONTAINED_ERROR_RECOVERY_INFO *)pArgs;
         if (pInfo != NULL)
-            portAtomicSetU32(&pInfo->rcCompleted, 1); 
+            portAtomicSetU32(&pInfo->rcCompleted, 1);
     }
 }
 
@@ -2266,7 +2297,7 @@ knvlinkUncontainedErrorRecoveryUvmIdle_WORKITEM
     case NV_OK:
         // UVM channels were successfully suspended
 
-        portAtomicSetU32(&pInfo->uvmIdle, 1); 
+        portAtomicSetU32(&pInfo->uvmIdle, 1);
         break;
 
     case NV_ERR_ECC_ERROR:
@@ -2298,7 +2329,7 @@ knvlinkUncontainedErrorRecoveryUvmResume_WORKITEM
     osQueueResumeP2PHandler(pInfo->uuid);
 
     // Clear the active recovery
-    portAtomicSetU32(&pInfo->active, 0); 
+    portAtomicSetU32(&pInfo->active, 0);
 }
 
 void
@@ -2319,7 +2350,7 @@ knvlinkUncontainedErrorRecoveryReadyCheck_WORKITEM
     if ((currentTime - pInfo->startTime) <= NVLINK_UNCONTAINED_ERROR_IDLE_PERIOD_NS)
         return;
 
-    portAtomicSetU32(&pInfo->recoveryReady, 1); 
+    portAtomicSetU32(&pInfo->recoveryReady, 1);
 
 remove:
     osRemove1HzCallback(pGpu, knvlinkUncontainedErrorRecoveryReadyCheck_WORKITEM, pArgs);
@@ -2481,10 +2512,10 @@ knvlinkFatalErrorRecovery_IMPL
         }
 
         // Kickoff the recovery process
-        portAtomicSetU32(&pInfo->active, 1); 
-        portAtomicSetU32(&pInfo->rcCompleted, 0); 
-        portAtomicSetU32(&pInfo->uvmIdle, 0); 
-        portAtomicSetU32(&pInfo->recoveryReady, 0); 
+        portAtomicSetU32(&pInfo->active, 1);
+        portAtomicSetU32(&pInfo->rcCompleted, 0);
+        portAtomicSetU32(&pInfo->uvmIdle, 0);
+        portAtomicSetU32(&pInfo->recoveryReady, 0);
         NV_ASSERT_OK_OR_GOTO(status, tmrGetCurrentTime(pTmr, &pInfo->startTime), fail);
 
         {
@@ -2625,6 +2656,358 @@ knvlinkSetBWModeEpoch_IMPL
 )
 {
     portAtomicExSetU64(&pKernelNvlink->nvlinkBwModeEpoch, bwModeEpoch);
+}
+
+/*!
+ * Send the NVLE key to keymgr through the GSP keymgr interface for initial key setup
+ *
+ * @param[in] pGpu              : OBJGPU pointer
+ * @param[in] pKernelNvlink     : KernelNvlink pointer
+ * @param[in] pKey              : NVLE Key
+ * @param[in] remoteScfDcfGpuId : Local CLID
+ */
+static NV_STATUS
+_knvlinkSendEncryptionKeys
+(
+    OBJGPU       *pGpu,
+    KernelNvlink *pKernelNvlink,
+    NvU8         *pKey,
+    NvU32         remoteScfDcfGpuId
+)
+{
+    NvU8                             nvleKeyReqBuf[sizeof(RM_SPDM_NV_CMD_REQ_KEYMGR_NVLE) +
+                                                   sizeof(RM_GSP_NVLE_UPDATE_SESSION_KEYS)] = {0};
+    NvU8                            *pNvleKeyReq                                            = nvleKeyReqBuf;
+    RM_SPDM_NV_CMD_REQ_KEYMGR_NVLE  *pSpdmReqHdr                                            = NULL;
+    RM_GSP_NVLE_UPDATE_SESSION_KEYS *pGspReqHdr                                             = NULL;
+    NvU32                            nvleKeyReqSize                                         = 0;
+    RM_SPDM_NV_CMD_RSP               nvleKeyRsp                                             = {0};
+    NvU32                            nvleKeyRspSize                                         = sizeof(nvleKeyRsp);
+    ConfidentialCompute             *pConfCompute                                           = NULL;
+    Spdm                            *pSpdm                                                  = NULL;
+
+    if (pGpu == NULL || pKey == NULL)
+    {
+        return NV_ERR_INVALID_ARGUMENT;
+    }
+
+    pConfCompute = GPU_GET_CONF_COMPUTE(pGpu);
+    pSpdm        = GPU_GET_SPDM(pGpu);
+
+    if (pConfCompute == NULL || pSpdm == NULL || !pSpdm->bSessionEstablished)
+    {
+        return NV_ERR_INVALID_STATE;
+    }
+
+    // SPDM App Message header wraps the entire message for GSP
+    pSpdmReqHdr                                  = (RM_SPDM_NV_CMD_REQ_KEYMGR_NVLE *)pNvleKeyReq;
+    pSpdmReqHdr->hdr.cmdType                     = RM_SPDM_NV_CMD_TYPE_REQ_KEYMGR_NVLE;
+
+    nvleKeyReqSize = sizeof(RM_SPDM_NV_CMD_REQ_KEYMGR_NVLE) + sizeof(RM_GSP_NVLE_UPDATE_SESSION_KEYS);
+    pGspReqHdr                                   = (RM_GSP_NVLE_UPDATE_SESSION_KEYS *)
+                                                   ((NvU8 *)pNvleKeyReq + sizeof(RM_SPDM_NV_CMD_REQ_KEYMGR_NVLE));
+
+    pGspReqHdr->cmdId                                  = RM_GSP_NVLE_CMD_ID_UPDATE_SESSION_KEYS;
+    pGspReqHdr->bForKeyRotation                        = NV_FALSE;
+    pGspReqHdr->wrappedKeyEntries[0].remoteScfDcfGpuId = remoteScfDcfGpuId;
+    pGspReqHdr->wrappedKeyEntries[0].bValid            = NV_TRUE;
+    portMemCopy(pGspReqHdr->wrappedKeyEntries[0].key, sizeof(pGspReqHdr->wrappedKeyEntries[0].key),
+                pKey, RM_GSP_NVLE_AES_256_GCM_KEY_SIZE_BYTES);
+
+    // Encrypt the key before sending.
+    NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+              ccslEncrypt(pConfCompute->pNvleP2pWrappingCcslCtx,
+                         sizeof(pGspReqHdr->wrappedKeyEntries),
+                         (NvU8 *)pGspReqHdr->wrappedKeyEntries,
+                         NULL, 0,
+                         (NvU8 *)pGspReqHdr->wrappedKeyEntries,
+                         (NvU8 *)pGspReqHdr->keyEntriesTag));
+
+    NV_CHECK_OK_OR_RETURN(LEVEL_ERROR, spdmSendApplicationMessage(pGpu, pSpdm, pNvleKeyReq, nvleKeyReqSize,
+                                                                  (NvU8 *)&nvleKeyRsp, &nvleKeyRspSize));
+    if ((nvleKeyRspSize < sizeof(RM_SPDM_NV_CMD_HDR)) || (nvleKeyRspSize > sizeof(RM_SPDM_NV_CMD_RSP)))
+    {
+        // Somehow, we got an entirely invalid response
+        NV_PRINTF(LEVEL_ERROR, "NVLE response from GSP of invalid size! rspSize: 0x%x!\n", nvleKeyRspSize);
+        return NV_ERR_INVALID_DATA;
+    }
+
+    // Check for known error response or any non-success response
+    if ((nvleKeyRsp.hdr.cmdType == RM_SPDM_NV_CMD_TYPE_RSP_ERROR) &&
+        (nvleKeyRspSize         == sizeof(RM_SPDM_NV_CMD_RSP_ERROR)))
+    {
+        NV_PRINTF(LEVEL_ERROR, "GSP returned NVLE response with error code 0x%x!\n", nvleKeyRsp.error.status);
+        return (nvleKeyRsp.error.status != NV_OK) ? nvleKeyRsp.error.status : NV_ERR_INVALID_DATA;
+    }
+    else if (nvleKeyRsp.hdr.cmdType != RM_SPDM_NV_CMD_TYPE_RSP_SUCCESS ||
+             nvleKeyRspSize         != sizeof(RM_SPDM_NV_CMD_RSP_SUCCESS))
+    {
+        NV_PRINTF(LEVEL_ERROR, "Unexpected NVLE response from GSP! cmdType: 0x%x rspSize: 0x%x!\n",
+                  nvleKeyRsp.hdr.cmdType, nvleKeyRspSize);
+        return NV_ERR_INVALID_DATA;
+    }
+
+    return NV_OK;
+}
+
+/*!
+ * Send the NVLE key to keymgr through the GSP keymgr interface for key refresh
+ *
+ * @param[in] pGpu              : OBJGPU pointer
+ * @param[in] pKernelNvlink     : KernelNvlink pointer
+ * @param[in] pKey              : NVLE Key
+ * @param[in] remoteScfDcfGpuId : Local CLID
+ * @param[in] stage             : Whether Tx or Rx keyslot needs to be refreshed
+ * @param[in] epoch             : Epoch will inform which keyslot<0,1> is spare
+ */
+static NV_STATUS
+_knvlinkRefreshEncryptionKeys
+(
+    OBJGPU                 *pGpu,
+    KernelNvlink           *pKernelNvlink,
+    NvU8                   *pKey,
+    NvU32                   remoteScfDcfGpuId,
+    sessionKeyRefreshStage  stage,
+    NvU8                    epoch
+)
+{
+    NvU8                              nvleKeyReqBuf[sizeof(RM_SPDM_NV_CMD_REQ_KEYMGR_NVLE) +
+                                                    sizeof(RM_GSP_NVLE_REFRESH_SESSION_KEYS)] = {0};
+    NvU8                             *pNvleKeyReq                                             = nvleKeyReqBuf;
+    RM_SPDM_NV_CMD_REQ_KEYMGR_NVLE   *pSpdmReqHdr                                             = NULL;
+    RM_GSP_NVLE_REFRESH_SESSION_KEYS *pGspReqHdr                                              = NULL;
+    NvU32                             nvleKeyReqSize                                          = 0;
+    RM_SPDM_NV_CMD_RSP                nvleKeyRsp                                              = {0};
+    NvU32                             nvleKeyRspSize                                          = sizeof(nvleKeyRsp);
+    ConfidentialCompute              *pConfCompute                                            = NULL;
+    Spdm                             *pSpdm                                                   = NULL;
+
+    if ((pGpu == NULL) || (pKey == NULL) || (stage > refreshTxKeySlot) || (epoch > 1))
+    {
+        return NV_ERR_INVALID_ARGUMENT;
+    }
+
+    pConfCompute = GPU_GET_CONF_COMPUTE(pGpu);
+    pSpdm        = GPU_GET_SPDM(pGpu);
+
+    if (pConfCompute == NULL || pSpdm == NULL || !pSpdm->bSessionEstablished)
+    {
+        return NV_ERR_INVALID_STATE;
+    }
+
+    // SPDM App Message header wraps the entire message for GSP
+    pSpdmReqHdr                                  = (RM_SPDM_NV_CMD_REQ_KEYMGR_NVLE *)pNvleKeyReq;
+    pSpdmReqHdr->hdr.cmdType                     = RM_SPDM_NV_CMD_TYPE_REQ_KEYMGR_NVLE;
+
+    nvleKeyReqSize = sizeof(RM_SPDM_NV_CMD_REQ_KEYMGR_NVLE) + sizeof(RM_GSP_NVLE_REFRESH_SESSION_KEYS);
+    pGspReqHdr                                   = (RM_GSP_NVLE_REFRESH_SESSION_KEYS *)
+                                                   ((NvU8 *)pNvleKeyReq + sizeof(RM_SPDM_NV_CMD_REQ_KEYMGR_NVLE));
+
+    pGspReqHdr->cmdId                                  = RM_GSP_NVLE_CMD_ID_REFRESH_SESSION_KEYS;
+    pGspReqHdr->stage                                  = stage;
+    pGspReqHdr->wrappedKeyEntries[0].remoteScfDcfGpuId = remoteScfDcfGpuId;
+    pGspReqHdr->wrappedKeyEntries[0].bValid            = NV_TRUE;
+    pGspReqHdr->wrappedKeyEntries[0].epoch             = epoch;
+    portMemCopy(pGspReqHdr->wrappedKeyEntries[0].key, sizeof(pGspReqHdr->wrappedKeyEntries[0].key),
+                pKey, RM_GSP_NVLE_AES_256_GCM_KEY_SIZE_BYTES);
+
+    // Encrypt the key before sending.
+    NV_CHECK_OK_OR_RETURN(LEVEL_ERROR,
+              ccslEncrypt(pConfCompute->pNvleP2pWrappingCcslCtx,
+                          sizeof(pGspReqHdr->wrappedKeyEntries),
+                          (NvU8 *)pGspReqHdr->wrappedKeyEntries,
+                          NULL, 0,
+                          (NvU8 *)pGspReqHdr->wrappedKeyEntries,
+                          (NvU8 *)pGspReqHdr->keyEntriesTag));
+
+    NV_CHECK_OK_OR_RETURN(LEVEL_ERROR, spdmSendApplicationMessage(pGpu, pSpdm, pNvleKeyReq, nvleKeyReqSize,
+                                                                  (NvU8 *)&nvleKeyRsp, &nvleKeyRspSize));
+    if ((nvleKeyRspSize < sizeof(RM_SPDM_NV_CMD_HDR)) || (nvleKeyRspSize > sizeof(RM_SPDM_NV_CMD_RSP)))
+    {
+        // Somehow, we got an entirely invalid response
+        NV_PRINTF(LEVEL_ERROR, "NVLE response from GSP of invalid size! rspSize: 0x%x!\n", nvleKeyRspSize);
+        return NV_ERR_INVALID_DATA;
+    }
+
+    // Check for known error response or any non-success response
+    if ((nvleKeyRsp.hdr.cmdType == RM_SPDM_NV_CMD_TYPE_RSP_ERROR) &&
+        (nvleKeyRspSize         == sizeof(RM_SPDM_NV_CMD_RSP_ERROR)))
+    {
+        NV_PRINTF(LEVEL_ERROR, "GSP returned NVLE response with error code 0x%x!\n", nvleKeyRsp.error.status);
+        return (nvleKeyRsp.error.status != NV_OK) ? nvleKeyRsp.error.status : NV_ERR_INVALID_DATA;
+    }
+    else if (nvleKeyRsp.hdr.cmdType != RM_SPDM_NV_CMD_TYPE_RSP_SUCCESS ||
+             nvleKeyRspSize         != sizeof(RM_SPDM_NV_CMD_RSP_SUCCESS))
+    {
+        NV_PRINTF(LEVEL_ERROR, "Unexpected NVLE response from GSP! cmdType: 0x%x rspSize: 0x%x!\n",
+                  nvleKeyRsp.hdr.cmdType, nvleKeyRspSize);
+        return NV_ERR_INVALID_DATA;
+    }
+
+    return NV_OK;
+}
+
+/*!
+ * Sets up the intial NVLE key between a given pair of GPUs
+ *
+ * @param[in] pLocalGpu           : Local OBJGPU pointer
+ * @param[in] pLocalKernelNvlink  : Local KernelNvlink pointer
+ * @param[in] pRemoteGpu          : Remote OBJGPU pointer
+ * @param[in] pRemoteKernelNvlink : Remote KernelNvlink pointer
+ */
+NV_STATUS
+knvlinkSetupEncryptionKeys_IMPL
+(
+    OBJGPU       *pLocalGpu,
+    KernelNvlink *pLocalKernelNvlink,
+    OBJGPU       *pRemoteGpu,
+    KernelNvlink *pRemoteKernelNvlink
+)
+{
+    NvU8 nvleKey[RM_GSP_NVLE_AES_256_GCM_KEY_SIZE_BYTES] = {0};
+
+    NV_STATUS status     = NV_OK;
+    NvU32     localCLID  = knvlinkGetCLID(pLocalGpu, pLocalKernelNvlink);
+    NvU32     remoteCLID = knvlinkGetCLID(pRemoteGpu, pRemoteKernelNvlink);
+
+    if (!libspdm_random_bytes((NvU8 *)&nvleKey, sizeof(nvleKey)))
+    {
+        return NV_ERR_INVALID_DATA;
+    }
+
+    NV_PRINTF(LEVEL_INFO, "Setting nvle keys between GPU%d and GPU%d\n",
+              gpuGetInstance(pLocalGpu), gpuGetInstance(pRemoteGpu));
+
+    //
+    // Check if NVLE keys are already programmed, skip programming the keys if they
+    // are already setup once, key rotation will ensure that the keys are refreshed
+    // at fixed time intervals.
+    //
+    if (!pLocalKernelNvlink->bNvleKeySetup[remoteCLID] &&
+        !pRemoteKernelNvlink->bNvleKeySetup[localCLID])
+    {
+        NV_ASSERT_OK_OR_GOTO(status,
+                             _knvlinkSendEncryptionKeys(pLocalGpu,  pLocalKernelNvlink,
+                                                        nvleKey, remoteCLID), ErrorExit);
+        NV_ASSERT_OK_OR_GOTO(status,
+                             _knvlinkSendEncryptionKeys(pRemoteGpu, pRemoteKernelNvlink,
+                                                        nvleKey,  localCLID), ErrorExit);
+
+        pLocalKernelNvlink->bNvleKeySetup[remoteCLID] = NV_TRUE;
+        pRemoteKernelNvlink->bNvleKeySetup[localCLID] = NV_TRUE;
+    }
+
+ErrorExit:
+    // Always be sure to scrub P2P key regardless of success
+    portMemSet((NvU8 *)&nvleKey, 0, sizeof(nvleKey));
+
+    return status;
+}
+
+/*!
+ * Refresh the NVLE keys between a given pair of GPUs
+ *
+ * @param[in] pLocalGpu           : Local OBJGPU pointer
+ * @param[in] pLocalKernelNvlink  : Local KernelNvlink pointer
+ * @param[in] pRemoteGpu          : Remote OBJGPU pointer
+ * @param[in] pRemoteKernelNvlink : Remote KernelNvlink pointer
+ * @param[in] stage               : Whether Tx or Rx keyslot needs to be refreshed
+ * @param[in] epoch               : Epoch will inform which keyslot<0,1> is spare
+ */
+NV_STATUS
+knvlinkRotateEncryptionKeys_IMPL
+(
+    OBJGPU                 *pLocalGpu,
+    KernelNvlink           *pLocalKernelNvlink,
+    OBJGPU                 *pRemoteGpu,
+    KernelNvlink           *pRemoteKernelNvlink,
+    sessionKeyRefreshStage  stage,
+    NvU8                    epoch
+)
+{
+    NvU8 nvleKey[RM_GSP_NVLE_AES_256_GCM_KEY_SIZE_BYTES] = {0};
+
+    NV_STATUS status     = NV_OK;
+    NvU32     localCLID  = knvlinkGetCLID(pLocalGpu, pLocalKernelNvlink);
+    NvU32     remoteCLID = knvlinkGetCLID(pRemoteGpu, pRemoteKernelNvlink);
+
+    // TODO: Check that the NVLE key setup stage has completed
+
+    if (!libspdm_random_bytes((NvU8 *)&nvleKey, sizeof(nvleKey)))
+    {
+        return NV_ERR_INVALID_DATA;
+    }
+
+    // For the transfer direction pLocalGpu->pRemoteGpu, update the new key for Tx or Rx as requested
+    NV_ASSERT_OK_OR_GOTO(status,
+        _knvlinkRefreshEncryptionKeys(pLocalGpu,  pLocalKernelNvlink,
+                                      nvleKey, remoteCLID, stage, epoch), ErrorExit);
+
+    // For the transfer direction pRemoteGpu->pLocalGpu, update the new key for Tx or Rx as requested
+    NV_ASSERT_OK_OR_GOTO(status,
+        _knvlinkRefreshEncryptionKeys(pRemoteGpu, pRemoteKernelNvlink,
+                                      nvleKey, localCLID,  stage, epoch), ErrorExit);
+
+ErrorExit:
+    // Always be sure to scrub NVLE key regardless of success
+    portMemSet((NvU8 *)&nvleKey, 0, sizeof(nvleKey));
+
+    return status;
+}
+
+/*!
+ * Clears the NVLE key between this GPU and all remote GPUs
+ *
+ * @param[in] pGpu           : OBJGPU pointer
+ * @param[in] pKernelNvlink  : KernelNvlink pointer
+ */
+NV_STATUS
+knvlinkClearEncryptionKeys_IMPL
+(
+    OBJGPU       *pGpu,
+    KernelNvlink *pKernelNvlink
+)
+{
+    NvU32 gpuInst;
+
+    if (pKernelNvlink->getProperty(pKernelNvlink, PDB_PROP_KNVLINK_ENCRYPTION_ENABLED))
+    {
+        NvU32 localCLID = knvlinkGetCLID(pGpu, pKernelNvlink);
+        for (gpuInst = 0; gpuInst < NV_MAX_DEVICES; gpuInst++)
+        {
+            OBJGPU *pRemoteGpu = gpumgrGetGpu(gpuInst);
+            if (!API_GPU_IN_RESET_SANITY_CHECK(pRemoteGpu))
+            {
+                KernelNvlink *pRemoteKernelNvlink = GPU_GET_KERNEL_NVLINK(pRemoteGpu);
+                if ((pRemoteKernelNvlink != NULL) &&
+                    pRemoteKernelNvlink->getProperty(pRemoteKernelNvlink, PDB_PROP_KNVLINK_ENCRYPTION_ENABLED))
+                {
+                    NvU32 remoteCLID = knvlinkGetCLID(pRemoteGpu, pRemoteKernelNvlink);
+
+                    pKernelNvlink->bNvleKeySetup[remoteCLID]      = NV_FALSE;
+                    pRemoteKernelNvlink->bNvleKeySetup[localCLID] = NV_FALSE;
+                }
+            }
+        }
+    }
+
+    return NV_OK;
+}
+
+NvBool
+knvlinkIsNvleKeyRefreshEnabled_IMPL
+(
+    OBJGPU       *pGpu,
+    KernelNvlink *pKernelNvlink
+)
+{
+    // Disable NVLE key refresh when Nvlink Encryption is disabled
+    if (knvlinkIsNvleEnabled_HAL(pGpu, pKernelNvlink) == NV_FALSE)
+    {
+        pKernelNvlink->bNvleKeyRefreshEnabled = NV_FALSE;
+    }
+
+    return pKernelNvlink->bNvleKeyRefreshEnabled;
 }
 
 void

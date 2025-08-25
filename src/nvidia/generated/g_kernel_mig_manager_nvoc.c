@@ -204,7 +204,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__KernelMIGManager =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_kmigmgrDestruct(KernelMIGManager*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_KernelMIGManager(KernelMIGManager *pThis) {
     __nvoc_kmigmgrDestruct(pThis);

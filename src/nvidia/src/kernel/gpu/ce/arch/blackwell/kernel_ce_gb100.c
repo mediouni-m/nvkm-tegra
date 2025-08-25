@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright (c) 2022-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright (c) 2022-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: MIT
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -176,6 +176,123 @@ done:
     portMemFree(pLocalGrceConfig);
 
     return status;
+}
+
+/**
+ * @brief This function takes care of mapping work submit LCEs mappings for CC case.
+ *
+ * @param[in]   pGpu                                OBJGPU pointer
+ * @param[in]   pKCe                                KernelCE pointer
+ * @param[in]   pAvailablePceMaskForConnectingHub   Pointer to CEs available per HSHUB
+ * @param[out]  pExposedLceMask                     Pointer to LCE Mask
+ */
+NV_STATUS
+kceMapPceLceForWorkSubmitLces_GB100
+(
+    OBJGPU      *pGpu,
+    KernelCE    *pKCe,
+    NvU32       *pAvailablePceMaskForConnectingHub,
+    NvU32       *pExposedLceMask
+)
+{
+    if (!gpuIsCCFeatureEnabled(pGpu))
+    {
+        return NV_OK;
+    }
+
+    KernelCE *pKCeIter = NULL;
+
+    NvU32 numPcesPerLce;
+    NvU32 numLces;
+    NvU32 supportedPceMask;
+    NvU32 supportedLceMask;
+    NvU32 pcesPerHshub;
+    NvU32 pceIndex;
+    NvU32 lceMask;
+    NvU32 hshubIndex;
+    NvU32 maxLceCount;
+    NvU32 lceIndex;
+
+    kceGetPceConfigForLceType(pGpu,
+                              pKCe,
+                              NV2080_CTRL_CE_LCE_TYPE_CC_WORK_SUBMIT,
+                              &numPcesPerLce,
+                              &numLces,
+                              &supportedPceMask,
+                              &supportedLceMask,
+                              &pcesPerHshub);
+
+    maxLceCount = supportedLceMask;
+    HIGHESTBITIDX_32(maxLceCount); // HIGHESTBITIDX_32 is destructive.
+    maxLceCount++;
+
+    KCE_ITER_SHIM_BEGIN(pGpu, pKCeIter)
+    {
+        //
+        // Assign PCEs only on primary die as only they are CC capable
+        //
+        if (pKCeIter->shimInstance != 0)
+        {
+            continue;
+        }
+
+        for (NvU32 index = 0; index < 2; ++index)
+        {
+            lceMask = kceGetLceMaskForShimInstance_HAL(pGpu, pKCeIter) &
+                      supportedLceMask &
+                     ~(*pExposedLceMask);
+
+            // Prefer odd numbered LCEs as even numbered ones are used for other apertures.
+            if ((lceMask & NV_CE_ODD_ASYNC_LCE_MASK) != 0)
+            {
+                lceMask &= NV_CE_ODD_ASYNC_LCE_MASK;
+            }
+
+            lceIndex = CE_GET_LOWEST_AVAILABLE_IDX(lceMask);
+
+            if (lceIndex >= maxLceCount)
+            {
+                break;
+            }
+
+            FOR_EACH_INDEX_IN_MASK(32, hshubIndex, pKCeIter->shimConnectingHubMask)
+            {
+                if (pAvailablePceMaskForConnectingHub[hshubIndex] == 0)
+                {
+                    continue;
+                }
+
+                pceIndex = CE_GET_LOWEST_AVAILABLE_IDX((pAvailablePceMaskForConnectingHub[hshubIndex] & supportedPceMask));
+
+                if (pceIndex < kceGetPce2lceConfigSize1_HAL(pKCeIter))
+                {
+                    pAvailablePceMaskForConnectingHub[hshubIndex] &= ~(NVBIT32(pceIndex));
+                    //
+                    // Convert absolute LCE index to shim local index
+                    //
+                    pKCeIter->pPceLceMap[pceIndex] = lceIndex % NV_KCE_GROUP_ID_STRIDE;
+                    *pExposedLceMask              |= NVBIT(lceIndex);
+                    lceMask                       &= ~(NVBIT32(lceIndex));
+
+                    KernelCE *pKCeLce = GPU_GET_KCE(pGpu, lceIndex);
+
+                    NV_ASSERT(pKCeLce != NULL);
+                    pKCeLce->ceCapsMask |= NVBIT32(CE_CAPS_CC_WORK_SUBMIT);
+
+                    NV_PRINTF(LEVEL_INFO,
+                              "Work submit CE Mapping -- PCE Index: %d -> LCE Index: %d\n",
+                              pceIndex,
+                              lceIndex);
+
+                    break;
+                }
+            }
+            FOR_EACH_INDEX_IN_MASK_END;
+        }
+    }
+    KCE_ITER_END;
+
+    return NV_OK;
 }
 
 /**
@@ -381,15 +498,13 @@ kceMapPceLceForNvlinkPeers_GB100
     OBJGPU         *pRemoteGpu;
     NvU32           lceIndex;
     NvU32           linkId;
-    NvU32           gpuMask;
-    NvU32           hshubIndex;
+    NvU32           gpuMask;    
     NvU32           maxLceCount;
     NvU32           numPcesPerLce;
     NvU32           numLces;
     NvU32           supportedPceMask;
     NvU32           supportedLceMask;
     NvU32           pcesPerHshub;
-    NvBool          bIsPceAvailable;
 
     kceGetPceConfigForLceType(pGpu,
                               pKCe,
@@ -403,9 +518,6 @@ kceMapPceLceForNvlinkPeers_GB100
     maxLceCount = supportedLceMask;
     HIGHESTBITIDX_32(maxLceCount); // HIGHESTBITIDX_32 is destructive.
     maxLceCount++;
-
-    NV2080_CTRL_INTERNAL_HSHUB_GET_HSHUB_ID_FOR_LINKS_PARAMS params;
-    portMemSet(&params, 0, sizeof(params));
 
     peerAvailableLceMask = kceGetNvlinkPeerSupportedLceMask_HAL(pGpu, pKCe, peerAvailableLceMask) &
                                 kceGetLceMask(pGpu) &
@@ -457,7 +569,6 @@ kceMapPceLceForNvlinkPeers_GB100
                                         ~(*pExposedLceMask);
         }
 
-
         lceIndex = CE_GET_LOWEST_AVAILABLE_IDX(peerAvailableLceMask);
 
         if (lceIndex >= maxLceCount)
@@ -478,34 +589,90 @@ kceMapPceLceForNvlinkPeers_GB100
             continue;
         }
 
-        params.linkMask = peerLinkMask;
-
-        status = knvlinkExecGspRmRpc(pGpu,
-                                     pKernelNvlink,
-                                     NV2080_CTRL_CMD_INTERNAL_HSHUB_GET_HSHUB_ID_FOR_LINKS,
-                                     &params,
-                                     sizeof(params));
-        NV_ASSERT_OK_OR_RETURN(status);
-
-        FOR_EACH_INDEX_IN_MASK(32, linkId, peerLinkMask)
+        if (!kceSupportsEquidistantPces_HAL(pGpu, pKCe))
         {
-            hshubIndex  = params.hshubIds[linkId];
-            pceIndex    = CE_GET_LOWEST_AVAILABLE_IDX(pAvailablePceMaskForConnectingHub[hshubIndex]);
+            NvU32  hshubIndex;
+            NvBool bIsPceAvailable;
+            NV2080_CTRL_INTERNAL_HSHUB_GET_HSHUB_ID_FOR_LINKS_PARAMS params;
+            portMemSet(&params, 0, sizeof(params));
+            params.linkMask = peerLinkMask;
 
-            bIsPceAvailable = _ceGetAlgorithmPceIndex(pGpu, pKCe, pAvailablePceMaskForConnectingHub, &pceIndex, &hshubIndex);
-            if (bIsPceAvailable && (pceIndex < kceGetPce2lceConfigSize1_HAL(pKCe)))
+            status = knvlinkExecGspRmRpc(pGpu,
+                                         pKernelNvlink,
+                                         NV2080_CTRL_CMD_INTERNAL_HSHUB_GET_HSHUB_ID_FOR_LINKS,
+                                         &params,
+                                         sizeof(params));
+            NV_ASSERT_OK_OR_RETURN(status);
+
+            FOR_EACH_INDEX_IN_MASK(32, linkId, peerLinkMask)
             {
-                pceMask                                         |= NVBIT32(pceIndex);
-                pAvailablePceMaskForConnectingHub[hshubIndex]   &= ~(NVBIT32(pceIndex));
+                hshubIndex  = params.hshubIds[linkId];
+                pceIndex    = CE_GET_LOWEST_AVAILABLE_IDX(pAvailablePceMaskForConnectingHub[hshubIndex]);
+
+                bIsPceAvailable = _ceGetAlgorithmPceIndex(pGpu, pKCe, pAvailablePceMaskForConnectingHub, &pceIndex, &hshubIndex);
+                if (bIsPceAvailable && (pceIndex < kceGetPce2lceConfigSize1_HAL(pKCe)))
+                {
+                    pceMask                                         |= NVBIT32(pceIndex);
+                    pAvailablePceMaskForConnectingHub[hshubIndex]   &= ~(NVBIT32(pceIndex));
+                }
+            }
+            FOR_EACH_INDEX_IN_MASK_END;
+        }
+        else
+        {
+            NvU32 numPcesAssigned    = 0;
+            NvU32 numLinks           = nvPopCount32(peerLinkMask);
+            NvU32 connectingHubIndex = 0;
+            NvBool bFoundPces;
+
+            KernelCE *pKCeShimOwner;
+
+            status = kceFindShimOwner(pGpu, pKCe, &pKCeShimOwner);
+
+            while (numPcesAssigned < numLinks)
+            {
+                bFoundPces = NV_FALSE;
+
+                FOR_EACH_INDEX_IN_MASK(32, connectingHubIndex, pKCeShimOwner->shimConnectingHubMask)
+                {
+                    if (pAvailablePceMaskForConnectingHub[connectingHubIndex] == 0)
+                    {
+                        continue;
+                    }
+
+                    if (numPcesAssigned >= numLinks)
+                    {
+                        break;
+                    }
+
+                    FOR_EACH_INDEX_IN_MASK(32, pceIndex, pAvailablePceMaskForConnectingHub[connectingHubIndex] & supportedPceMask)
+                    {
+                        if (numPcesAssigned >= numLinks)
+                        {
+                            break;
+                        }
+
+                        bFoundPces                                             = NV_TRUE;
+                        pceMask                                               |= NVBIT32(pceIndex);
+                        pAvailablePceMaskForConnectingHub[connectingHubIndex] &= ~(NVBIT32(pceIndex));
+                        ++numPcesAssigned;
+                    }
+                    FOR_EACH_INDEX_IN_MASK_END;
+                }
+                FOR_EACH_INDEX_IN_MASK_END;
+
+                if (!bFoundPces)
+                {
+                    break;
+                }
             }
         }
-        FOR_EACH_INDEX_IN_MASK_END;
 
         if (pceMask != 0)
         {
-            peerAvailableLceMask    &= ~(NVBIT32(lceIndex));
-            *pExposedLceMask        |= NVBIT32(lceIndex);
-            bPeerAssigned            = NV_TRUE;
+            peerAvailableLceMask &= ~(NVBIT32(lceIndex));
+            *pExposedLceMask     |= NVBIT32(lceIndex);
+            bPeerAssigned         = NV_TRUE;
 
             FOR_EACH_INDEX_IN_MASK(32, pceIndex, pceMask)
             {
@@ -1409,7 +1576,18 @@ kceGetMappings_GB100
                               pExposedLceMask);
 
     //
-    // C) First, assign PCEs to Peers if nvlink is enabled or NVswitch enabled
+    // C) Assign LCEs for work launch and completion. We need this only on platforms
+    // that require bounce buffers. x86 is one such platform.
+    //
+#if defined(NVCPU_X86_64)
+    kceMapPceLceForWorkSubmitLces_HAL(pGpu,
+                                      pKCeShimOwner,
+                                      availablePceMaskForConnectingHub,
+                                      pExposedLceMask);
+#endif
+
+    //
+    // D) Assign PCEs to Peers if nvlink is enabled or NVswitch enabled
     //
     if (pKernelNvlink && !knvlinkIsForcedConfig(pGpu, pKernelNvlink))
     {
@@ -1419,8 +1597,9 @@ kceGetMappings_GB100
                                        pLocalPceLceMap,
                                        pExposedLceMask);
     }
+
     //
-    // D) Assign PCEs for Scrub
+    // E) Assign PCEs for Scrub
     //
     kceMapPceLceForScrub_HAL(pGpu,
                              pKCeShimOwner,
@@ -1428,7 +1607,7 @@ kceGetMappings_GB100
                              pExposedLceMask);
 
     //
-    // E) Assign GRCE after PCEs to ensure proper sharing if required
+    // F) Assign GRCE after PCEs to ensure proper sharing if required
     //
     kceMapPceLceForGRCE_HAL(pGpu,
                             pKCeShimOwner,
@@ -1573,6 +1752,32 @@ kceIsCeNvlinkP2P_GB100
     return (pKCe->ceCapsMask & NVBIT32(CE_CAPS_NVLINK_P2P)) && !pKCe->bStubbed;
 }
 
+NvBool
+kceIsCCWorkSubmitLce_GB100
+(
+    OBJGPU      *pGpu,
+    KernelCE    *pKCe
+)
+{
+    return (pKCe->ceCapsMask & NVBIT32(CE_CAPS_CC_WORK_SUBMIT)) && !pKCe->bStubbed;
+}
+
+/**
+ * @brief Returns true if the current LCE can be used for fast scrubbing.
+ *
+ * @param[in]      pGpu       OBJGPU pointer
+ * @param[in]      pKCe       KernelCE pointer
+ */
+NvBool
+kceIsScrubLce_GB100
+(
+    OBJGPU      *pGpu,
+    KernelCE    *pKCe
+)
+{
+    return (pKCe->ceCapsMask & NVBIT32(CE_CAPS_SCRUB)) && !pKCe->bStubbed;
+}
+
 /**
  * @brief Sets the CE capabilities based on PCE-LCE mapping algorithm
  *
@@ -1607,12 +1812,27 @@ kceAssignCeCaps_GB100
             NV_PRINTF(LEVEL_INFO, "LCE %d assigned for Sysmem Wr.\n", pKCe->publicID);
             RMCTRL_SET_CAP(pKCeCaps, NV2080_CTRL_CE_CAPS, _CE_SYSMEM_WRITE);
         }
+
+        if (kceIsScrubLce_HAL(pGpu, pKCe))
+        {
+            NV_PRINTF(LEVEL_INFO, "LCE %d assigned for fast scrubbing.\n", pKCe->publicID);
+            RMCTRL_SET_CAP(pKCeCaps, NV2080_CTRL_CE_CAPS, _CE_SCRUB);
+        }
     }
 
     if (pKernelNvlink != NULL && kceIsCeNvlinkP2P_HAL(pGpu, pKCe))
     {
         NV_PRINTF(LEVEL_INFO, "LCE %d assigned for NVLINK.\n", pKCe->publicID);
         RMCTRL_SET_CAP(pKCeCaps, NV2080_CTRL_CE_CAPS, _CE_NVLINK_P2P);
+    }
+
+    if (gpuIsCCFeatureEnabled(pGpu))
+    {
+        if (kceIsCCWorkSubmitLce_HAL(pGpu, pKCe))
+        {
+            NV_PRINTF(LEVEL_INFO, "LCE %d assigned for CC Work Submit.\n", pKCe->publicID);
+            RMCTRL_SET_CAP(pKCeCaps, NV2080_CTRL_CE_CAPS, _CE_CC_WORK_SUBMIT);
+        }
     }
 }
 

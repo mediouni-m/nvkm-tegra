@@ -129,7 +129,6 @@ extern const struct NVOC_CLASS_DEF __nvoc_class_def_OBJHOSTENG;
 #define PDB_PROP_HOSTENG_ENSURE_HALT_SUCCEEDS_BEFORE_RESET_BASE_CAST
 #define PDB_PROP_HOSTENG_ENSURE_HALT_SUCCEEDS_BEFORE_RESET_BASE_NAME PDB_PROP_HOSTENG_ENSURE_HALT_SUCCEEDS_BEFORE_RESET
 
-
 NV_STATUS __nvoc_objCreateDynamic_OBJHOSTENG(OBJHOSTENG**, Dynamic*, NvU32, va_list);
 
 NV_STATUS __nvoc_objCreate_OBJHOSTENG(OBJHOSTENG**, Dynamic*, NvU32);
@@ -137,9 +136,7 @@ NV_STATUS __nvoc_objCreate_OBJHOSTENG(OBJHOSTENG**, Dynamic*, NvU32);
     __nvoc_objCreate_OBJHOSTENG((ppNewObj), staticCast((pParent), Dynamic), (createFlags))
 
 
-// Wrapper macros for implementation functions
-
-// Wrapper macros for halified functions
+// Wrapper macros
 #define hostengHaltAndReset_FNPTR(pHosteng) pHosteng->__nvoc_metadata_ptr->vtable.__hostengHaltAndReset__
 #define hostengHaltAndReset(pGpu, pHosteng, pRmTimeout) hostengHaltAndReset_DISPATCH(pGpu, pHosteng, pRmTimeout)
 

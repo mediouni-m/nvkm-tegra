@@ -241,7 +241,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__OBJTMR =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_tmrDestruct(OBJTMR*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_IntrService(IntrService*);
 void __nvoc_dtor_OBJTMR(OBJTMR *pThis) {

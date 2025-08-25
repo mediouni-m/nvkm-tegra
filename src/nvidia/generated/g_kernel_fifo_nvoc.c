@@ -202,7 +202,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__KernelFifo =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_kfifoDestruct(KernelFifo*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_KernelFifo(KernelFifo *pThis) {
     __nvoc_kfifoDestruct(pThis);

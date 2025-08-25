@@ -160,33 +160,6 @@ static inline void _setPlatformNoHostbridgeDetect(NvBool bValue)
 
 static NV_STATUS       _gpuChildNvocClassInfoGet(OBJGPU *pGpu, NVOC_CLASS_ID classId, const NVOC_CLASS_INFO **ppClassInfo);
 
-static void _gpuStatePreLoadEngineFailureStore(
-    OBJGPU *pGpu, NV_STATUS status, const OBJENGSTATE *pEngstate, NvU64 startTimens, const ENGDESCRIPTOR *pEngDescriptorList, NvU32 curEngDescIdx);
-static void _gpuStatePreLoadUnknownFailureStore(
-    OBJGPU *pGpu, NV_STATUS status);
-static void _gpuStateLoadEngineFailureStore(
-    OBJGPU *pGpu, NV_STATUS status, const OBJENGSTATE *pEngstate, NvU64 startTimens, const ENGDESCRIPTOR *pEngDescriptorList, NvU32 curEngDescIdx);
-static void _gpuStateLoadUnknownFailureStore(
-    OBJGPU *pGpu, NV_STATUS status);
-static void _gpuStatePostLoadEngineFailureStore(
-    OBJGPU *pGpu, NV_STATUS status, const OBJENGSTATE *pEngstate, NvU64 startTimens, const ENGDESCRIPTOR *pEngDescriptorList, NvU32 curEngDescIdx);
-static void _gpuStatePostLoadUnknownFailureStore(
-    OBJGPU *pGpu, NV_STATUS status);
-static void _gpuStatePreUnloadEngineFailureStore(
-    OBJGPU *pGpu, NV_STATUS status, const OBJENGSTATE *pEngstate, NvU64 startTimens, const ENGDESCRIPTOR *pEngDescriptorList, NvU32 curEngDescIdx);
-static void _gpuStatePreUnloadUnknownFailureStore(
-    OBJGPU *pGpu, NV_STATUS status);
-static void _gpuStateUnloadEngineFailureStore(
-    OBJGPU *pGpu, NV_STATUS status, const OBJENGSTATE *pEngstate, NvU64 startTimens, const ENGDESCRIPTOR *pEngDescriptorList, NvU32 curEngDescIdx);
-static void _gpuStateUnloadUnknownFailureStore(
-    OBJGPU *pGpu, NV_STATUS status);
-static void _gpuStatePostUnloadEngineFailureStore(
-    OBJGPU *pGpu, NV_STATUS status, const OBJENGSTATE *pEngstate, NvU64 startTimens, const ENGDESCRIPTOR *pEngDescriptorList, NvU32 curEngDescIdx);
-static void _gpuStatePostUnloadUnknownFailureStore(
-    OBJGPU *pGpu, NV_STATUS status);
-static void _gpuEngineTransitionFailureStore(
-    OBJGPU *pGpu, NVPOWERSTATE_FAILURE_ENGINE_TRANSITION *pTransition, ENGSTATE_STATE engstateState, const OBJENGSTATE *pEngstate, NvU64 startTimens, const ENGDESCRIPTOR *pEngDescriptorList, NvU32 curEngDescIdx);
-
 void
 _gpuDetectNvswitchSupport
 (
@@ -592,7 +565,7 @@ gpuPostConstruct_IMPL
 
     // Initialize the GPU recovery action, if the OS is already in a bad state.
     pGpu->currentRecoveryAction = GPU_RECOVERY_ACTION_UNKNOWN;
-    gpuRefreshRecoveryAction_KERNEL(pGpu, NV_TRUE);
+    gpuRefreshRecoveryAction_HAL(pGpu, NV_TRUE);
 
     ConfidentialCompute  *pCC = GPU_GET_CONF_COMPUTE(pGpu);
     if (pCC != NULL)
@@ -1880,6 +1853,20 @@ gpuDestroyMissingEngine
     }
 }
 
+/*!
+ * @brief Introduced to optimize ENG_GET_GPU by skipping checks and dynamic cast
+ */
+OBJGPU *gpuEngineGetGpu(Object *pObject)
+{
+    Object *pObj = pObject;
+    while ((pObj = pObj->pParent) != NULL)
+    {
+        if (objGetClassId(objFullyDerive(pObj)) == classId(OBJGPU))
+            return (OBJGPU *)objFullyDerive(pObj);
+    }
+    return NULL;
+}
+
 /*
  * @brief Find if given engine descriptor is supported by GPU
  *
@@ -2343,10 +2330,6 @@ gpuStatePreLoad
     ENGDESCRIPTOR *pEngDescriptorList = gpuGetLoadEngineDescriptors(pGpu);
     NvU32          numEngDescriptors  = gpuGetNumEngDescriptors(pGpu);
     NvU32          curEngDescIdx;
-    NvU64          startTimens = 0U;
-
-    NV_ASSERT_OK(
-        osGetPerformanceCounter(&startTimens));
 
     // Order is determined by gpuGetChildrenOrder_HAL pulling gpuChildOrderList array
     for (curEngDescIdx = 0; curEngDescIdx < numEngDescriptors; curEngDescIdx++)
@@ -2382,16 +2365,7 @@ gpuStatePreLoad
         if (rmStatus == NV_ERR_NOT_SUPPORTED)
             rmStatus = NV_OK;
         if (rmStatus != NV_OK)
-        {
-            _gpuStatePreLoadEngineFailureStore(
-                pGpu,
-                rmStatus,
-                pEngstate,
-                startTimens,
-                pEngDescriptorList,
-                curEngDescIdx);
             break;
-        }
 
         //
         // Release and re-acquire the lock to allow interrupts
@@ -2404,10 +2378,6 @@ gpuStatePreLoad
             break;
     }
 
-    if (rmStatus != NV_OK)
-    {
-        _gpuStatePreLoadUnknownFailureStore(pGpu, rmStatus);
-    }
     return rmStatus;
 }
 
@@ -2421,10 +2391,6 @@ gpuStateLoad_IMPL
 {
     NV_STATUS      rmStatus = NV_OK;
     NvU32          status   = NV_OK;
-    NvU64          startTimens = 0U;
-
-    NV_ASSERT_OK(
-        osGetPerformanceCounter(&startTimens));
 
     pGpu->registerAccess.regReadCount = pGpu->registerAccess.regWriteCount = 0;
     RMTRACE_ENGINE_PROFILE_EVENT("gpuStateLoadStart", pGpu->gpuId, pGpu->registerAccess.regReadCount, pGpu->registerAccess.regWriteCount);
@@ -2446,9 +2412,6 @@ gpuStateLoad_IMPL
         {
             NV_PRINTF(LEVEL_ERROR,
                       "Failed to re-init RPC infrastructure on resume, status 0x%x\n", rmStatus);
-            _gpuStateLoadUnknownFailureStore(
-                pGpu,
-                rmStatus);
             DBG_BREAKPOINT();
             return rmStatus;
         }
@@ -2459,9 +2422,6 @@ gpuStateLoad_IMPL
     if (status != NV_OK)
     {
         NV_PRINTF(LEVEL_ERROR, "Error initializing SRIOV: 0x%0x\n", status);
-        _gpuStateLoadUnknownFailureStore(
-            pGpu,
-            status);
         return status;
     }
 
@@ -2473,9 +2433,6 @@ gpuStateLoad_IMPL
             NV_PRINTF(LEVEL_ERROR,
                       "RPC to restore host hibernation data failed, status 0x%x\n", rmStatus);
             DBG_BREAKPOINT();
-            _gpuStateLoadUnknownFailureStore(
-                pGpu,
-                rmStatus);
             return rmStatus;
         }
     }
@@ -2486,9 +2443,6 @@ gpuStateLoad_IMPL
         rmStatus = gpuCreateDefaultClientShare_HAL(pGpu);
         if (rmStatus != NV_OK)
         {
-            _gpuStateLoadUnknownFailureStore(
-                pGpu,
-                rmStatus);
             return rmStatus;
         }
     }
@@ -2501,9 +2455,6 @@ gpuStateLoad_IMPL
         // return early if we broke out of the preLoad sequence with
         // rmStatus != NV_OK
         //
-        _gpuStateLoadUnknownFailureStore(
-            pGpu,
-            rmStatus);
         return rmStatus;
     }
     if ((flags & GPU_STATE_FLAGS_PRESERVING) && IS_VGPU_GSP_PLUGIN_OFFLOAD_ENABLED(pGpu))
@@ -2515,9 +2466,6 @@ gpuStateLoad_IMPL
         if (rmStatus != NV_OK)
         {
             NV_PRINTF(LEVEL_ERROR, "RPC buffers setup failed: 0x%x\n", rmStatus);
-            _gpuStateLoadUnknownFailureStore(
-                pGpu,
-                rmStatus);
             return rmStatus;
         }
     }
@@ -2571,13 +2519,6 @@ gpuStateLoad_IMPL
             rmStatus = NV_OK;
         if (rmStatus != NV_OK)
         {
-            _gpuStateLoadEngineFailureStore(
-                pGpu,
-                rmStatus,
-                pEngstate,
-                startTimens,
-                pEngDescriptorList,
-                curEngDescIdx);
             goto gpuStateLoad_exit;
         }
 
@@ -2669,428 +2610,13 @@ gpuStateLoad_IMPL
     if (!IS_MIG_ENABLED(pGpu) &&
         !(flags & GPU_STATE_FLAGS_PRESERVING))
     {
-        NV_STATUS localStatus;
-
         MemoryManager *pMemoryManager = GPU_GET_MEMORY_MANAGER(pGpu);
 
-        NV_ASSERT_OK_OR_ELSE(localStatus,
-            memmgrCheckZeroPmaUsage(pGpu, pMemoryManager),
-            _gpuStateLoadUnknownFailureStore(
-                pGpu, localStatus);
-            return localStatus);
+        NV_ASSERT_OK_OR_RETURN(memmgrCheckZeroPmaUsage(pGpu, pMemoryManager));
     }
 
 gpuStateLoad_exit:
-    if (rmStatus != NV_OK)
-    {
-        //
-        // Note: internally, only updates the structure if no prior error was
-        // recorded
-        //
-        _gpuStateLoadUnknownFailureStore(
-            pGpu,
-            rmStatus);
-    }
     return rmStatus;
-}
-
-static void
-_gpuStatePreLoadEngineFailureStore
-(
-    OBJGPU *pGpu,
-    NV_STATUS status,
-    const OBJENGSTATE *pEngstate,
-    NvU64 startTimens,
-    const ENGDESCRIPTOR *pEngDescriptorList,
-    NvU32 curEngDescIdx
-)
-{
-    NVPOWERSTATE_FAILURE *const pFailure =
-        &pGpu->powerStateFailure;
-    NVPOWERSTATE_FAILURE_STATE_PRE_LOAD_ENGINE *const pFailureData =
-        &pFailure->data.statePreLoadEngine;
-
-    if (nvPowerStateFailureIsPopulated(pFailure))
-    {
-        return;
-    }
-
-    pFailure->stage = NVPOWERSTATE_STAGE_STATE_PRE_LOAD_ENGINE;
-    pFailure->status = status;
-
-    _gpuEngineTransitionFailureStore(
-        pGpu,
-        &pFailureData->engineTransition,
-        ENGSTATE_STATE_PRE_LOAD,
-        pEngstate,
-        startTimens,
-        pEngDescriptorList,
-        curEngDescIdx);
-}
-
-static void
-_gpuStatePreLoadUnknownFailureStore
-(
-    OBJGPU *pGpu,
-    NV_STATUS status
-)
-{
-    NVPOWERSTATE_FAILURE *const pFailure =
-        &pGpu->powerStateFailure;
-    NVPOWERSTATE_FAILURE_STATE_PRE_LOAD_UNKNOWN *const pFailureData =
-        &pFailure->data.statePreLoadUnknown;
-
-    if (nvPowerStateFailureIsPopulated(pFailure))
-    {
-        return;
-    }
-
-    pFailure->stage = NVPOWERSTATE_STAGE_STATE_PRE_LOAD_UNKNOWN;
-    pFailure->status = status;
-
-    PORT_UNREFERENCED_VARIABLE(pFailureData);
-}
-
-static void
-_gpuStateLoadEngineFailureStore
-(
-    OBJGPU *pGpu,
-    NV_STATUS status,
-    const OBJENGSTATE *pEngstate,
-    NvU64 startTimens,
-    const ENGDESCRIPTOR *pEngDescriptorList,
-    NvU32 curEngDescIdx
-)
-{
-    NVPOWERSTATE_FAILURE *const pFailure =
-        &pGpu->powerStateFailure;
-    NVPOWERSTATE_FAILURE_STATE_LOAD_ENGINE *const pFailureData =
-        &pFailure->data.stateLoadEngine;
-
-    if (nvPowerStateFailureIsPopulated(pFailure))
-    {
-        return;
-    }
-
-    pFailure->stage = NVPOWERSTATE_STAGE_STATE_LOAD_ENGINE;
-    pFailure->status = status;
-
-    _gpuEngineTransitionFailureStore(
-        pGpu,
-        &pFailureData->engineTransition,
-        ENGSTATE_STATE_LOAD,
-        pEngstate,
-        startTimens,
-        pEngDescriptorList,
-        curEngDescIdx);
-}
-
-static void
-_gpuStateLoadUnknownFailureStore
-(
-    OBJGPU *pGpu,
-    NV_STATUS status
-)
-{
-    NVPOWERSTATE_FAILURE *const pFailure =
-        &pGpu->powerStateFailure;
-    NVPOWERSTATE_FAILURE_STATE_LOAD_UNKNOWN *const pFailureData =
-        &pFailure->data.stateLoadUnknown;
-
-    if (nvPowerStateFailureIsPopulated(pFailure))
-    {
-        return;
-    }
-
-    pFailure->stage = NVPOWERSTATE_STAGE_STATE_LOAD_UNKNOWN;
-    pFailure->status = status;
-
-    PORT_UNREFERENCED_VARIABLE(pFailureData);
-}
-
-static void
-_gpuStatePostLoadEngineFailureStore
-(
-    OBJGPU *pGpu,
-    NV_STATUS status,
-    const OBJENGSTATE *pEngstate,
-    NvU64 startTimens,
-    const ENGDESCRIPTOR *pEngDescriptorList,
-    NvU32 curEngDescIdx
-)
-{
-    NVPOWERSTATE_FAILURE *const pFailure =
-        &pGpu->powerStateFailure;
-    NVPOWERSTATE_FAILURE_STATE_POST_LOAD_ENGINE *const pFailureData =
-        &pFailure->data.statePostLoadEngine;
-
-    if (nvPowerStateFailureIsPopulated(pFailure))
-    {
-        return;
-    }
-
-    pFailure->stage = NVPOWERSTATE_STAGE_STATE_POST_LOAD_ENGINE;
-    pFailure->status = status;
-
-    _gpuEngineTransitionFailureStore(
-        pGpu,
-        &pFailureData->engineTransition,
-        ENGSTATE_STATE_POST_LOAD,
-        pEngstate,
-        startTimens,
-        pEngDescriptorList,
-        curEngDescIdx);
-}
-
-static void
-_gpuStatePostLoadUnknownFailureStore
-(
-    OBJGPU *pGpu,
-    NV_STATUS status
-)
-{
-    NVPOWERSTATE_FAILURE *const pFailure =
-        &pGpu->powerStateFailure;
-    NVPOWERSTATE_FAILURE_STATE_POST_LOAD_UNKNOWN *const pFailureData =
-        &pFailure->data.statePostLoadUnknown;
-
-    if (nvPowerStateFailureIsPopulated(pFailure))
-    {
-        return;
-    }
-
-    pFailure->stage = NVPOWERSTATE_STAGE_STATE_POST_LOAD_UNKNOWN;
-    pFailure->status = status;
-
-    PORT_UNREFERENCED_VARIABLE(pFailureData);
-}
-
-static void
-_gpuStatePreUnloadEngineFailureStore
-(
-    OBJGPU *pGpu,
-    NV_STATUS status,
-    const OBJENGSTATE *pEngstate,
-    NvU64 startTimens,
-    const ENGDESCRIPTOR *pEngDescriptorList,
-    NvU32 curEngDescIdx
-)
-{
-    NVPOWERSTATE_FAILURE *const pFailure =
-        &pGpu->powerStateFailure;
-    NVPOWERSTATE_FAILURE_STATE_PRE_UNLOAD_ENGINE *const pFailureData =
-        &pFailure->data.statePreUnloadEngine;
-
-    if (nvPowerStateFailureIsPopulated(pFailure))
-    {
-        return;
-    }
-
-    pFailure->stage = NVPOWERSTATE_STAGE_STATE_PRE_UNLOAD_ENGINE;
-    pFailure->status = status;
-
-    _gpuEngineTransitionFailureStore(
-        pGpu,
-        &pFailureData->engineTransition,
-        ENGSTATE_STATE_PRE_UNLOAD,
-        pEngstate,
-        startTimens,
-        pEngDescriptorList,
-        curEngDescIdx);
-}
-
-static void
-_gpuStatePreUnloadUnknownFailureStore
-(
-    OBJGPU *pGpu,
-    NV_STATUS status
-)
-{
-    NVPOWERSTATE_FAILURE *const pFailure =
-        &pGpu->powerStateFailure;
-    NVPOWERSTATE_FAILURE_STATE_PRE_UNLOAD_UNKNOWN *const pFailureData =
-        &pFailure->data.statePreUnloadUnknown;
-
-    if (nvPowerStateFailureIsPopulated(pFailure))
-    {
-        return;
-    }
-
-    pFailure->stage = NVPOWERSTATE_STAGE_STATE_PRE_UNLOAD_UNKNOWN;
-    pFailure->status = status;
-
-    PORT_UNREFERENCED_VARIABLE(pFailureData);
-}
-
-static void
-_gpuStateUnloadEngineFailureStore
-(
-    OBJGPU *pGpu,
-    NV_STATUS status,
-    const OBJENGSTATE *pEngstate,
-    NvU64 startTimens,
-    const ENGDESCRIPTOR *pEngDescriptorList,
-    NvU32 curEngDescIdx
-)
-{
-    NVPOWERSTATE_FAILURE *const pFailure =
-        &pGpu->powerStateFailure;
-    NVPOWERSTATE_FAILURE_STATE_UNLOAD_ENGINE *const pFailureData =
-        &pFailure->data.stateUnloadEngine;
-
-    if (nvPowerStateFailureIsPopulated(pFailure))
-    {
-        return;
-    }
-
-    pFailure->stage = NVPOWERSTATE_STAGE_STATE_UNLOAD_ENGINE;
-    pFailure->status = status;
-
-    _gpuEngineTransitionFailureStore(
-        pGpu,
-        &pFailureData->engineTransition,
-        ENGSTATE_STATE_UNLOAD,
-        pEngstate,
-        startTimens,
-        pEngDescriptorList,
-        curEngDescIdx);
-}
-
-static void
-_gpuStateUnloadUnknownFailureStore
-(
-    OBJGPU *pGpu,
-    NV_STATUS status
-)
-{
-    NVPOWERSTATE_FAILURE *const pFailure =
-        &pGpu->powerStateFailure;
-    NVPOWERSTATE_FAILURE_STATE_UNLOAD_UNKNOWN *const pFailureData =
-        &pFailure->data.stateUnloadUnknown;
-
-    if (nvPowerStateFailureIsPopulated(pFailure))
-    {
-        return;
-    }
-
-    pFailure->stage = NVPOWERSTATE_STAGE_STATE_UNLOAD_UNKNOWN;
-    pFailure->status = status;
-
-    PORT_UNREFERENCED_VARIABLE(pFailureData);
-}
-
-static void
-_gpuStatePostUnloadEngineFailureStore
-(
-    OBJGPU *pGpu,
-    NV_STATUS status,
-    const OBJENGSTATE *pEngstate,
-    NvU64 startTimens,
-    const ENGDESCRIPTOR *pEngDescriptorList,
-    NvU32 curEngDescIdx
-)
-{
-    NVPOWERSTATE_FAILURE *const pFailure =
-        &pGpu->powerStateFailure;
-    NVPOWERSTATE_FAILURE_STATE_POST_UNLOAD_ENGINE *const pFailureData =
-        &pFailure->data.statePostUnloadEngine;
-
-    if (nvPowerStateFailureIsPopulated(pFailure))
-    {
-        return;
-    }
-
-    pFailure->stage = NVPOWERSTATE_STAGE_STATE_POST_UNLOAD_ENGINE;
-    pFailure->status = status;
-
-    _gpuEngineTransitionFailureStore(
-        pGpu,
-        &pFailureData->engineTransition,
-        ENGSTATE_STATE_POST_UNLOAD,
-        pEngstate,
-        startTimens,
-        pEngDescriptorList,
-        curEngDescIdx);
-}
-
-static void
-_gpuStatePostUnloadUnknownFailureStore
-(
-    OBJGPU *pGpu,
-    NV_STATUS status
-)
-{
-    NVPOWERSTATE_FAILURE *const pFailure =
-        &pGpu->powerStateFailure;
-    NVPOWERSTATE_FAILURE_STATE_POST_UNLOAD_UNKNOWN *const pFailureData =
-        &pFailure->data.statePostUnloadUnknown;
-
-    if (nvPowerStateFailureIsPopulated(pFailure))
-    {
-        return;
-    }
-
-    pFailure->stage = NVPOWERSTATE_STAGE_STATE_POST_UNLOAD_UNKNOWN;
-    pFailure->status = status;
-
-    PORT_UNREFERENCED_VARIABLE(pFailureData);
-}
-
-static void
-_gpuEngineTransitionFailureStore
-(
-    OBJGPU *pGpu,
-    NVPOWERSTATE_FAILURE_ENGINE_TRANSITION *pTransition,
-    ENGSTATE_STATE engstateState,
-    const OBJENGSTATE *pEngstate,
-    NvU64 startTimens,
-    const ENGDESCRIPTOR *pEngDescriptorList,
-    NvU32 curEngDescIdx
-)
-{
-    NvU64 endTimens;
-    const OBJENGSTATE *pMaxTimeEngstate;
-    ENGDESCRIPTOR completedEngDescIdx;
-
-    pTransition->classId =
-        ENGDESC_FIELD(pEngstate->engDesc, _CLASS);
-
-    if ((startTimens != 0U) &&
-        (osGetPerformanceCounter(&endTimens) == NV_OK))
-    {
-        pTransition->cumulativeTimeus = (endTimens - startTimens) / 1000U;
-    }
-    else
-    {
-        pTransition->cumulativeTimeus = NV_U64_MAX;
-    }
-
-    pMaxTimeEngstate = NULL;
-    for (completedEngDescIdx = 0U;
-         completedEngDescIdx <= curEngDescIdx;
-         completedEngDescIdx++)
-    {
-        const ENGDESCRIPTOR completedEngDescriptor = pEngDescriptorList[completedEngDescIdx];
-        const OBJENGSTATE *const pCompletedEngstate = gpuGetEngstate(
-            pGpu, completedEngDescriptor);
-
-        if (pCompletedEngstate == NULL)
-        {
-            continue;
-        }
-
-        if ((pMaxTimeEngstate == NULL) ||
-            (pCompletedEngstate->stats[engstateState].transitionTimeUs >
-                pMaxTimeEngstate->stats[engstateState].transitionTimeUs))
-        {
-            pMaxTimeEngstate = pCompletedEngstate;
-        }
-    }
-
-    pTransition->engineMaxTimeus =
-        pMaxTimeEngstate->stats[engstateState].transitionTimeUs;
-    pTransition->engineMaxTimeClassId = ENGDESC_FIELD(
-        pMaxTimeEngstate->engDesc, _CLASS);
 }
 
 NV_STATUS gpuEnableAccounting_IMPL(OBJGPU *pGpu)
@@ -3389,7 +2915,6 @@ gpuStatePostLoad
 )
 {
     NV_STATUS      rmStatus = NV_OK;
-    NvU64          startTimens = 0U;
 #if RMCFG_FEATURE_SLINEXT && defined(DEBUG)
     NvU32          numPoweredOn = 0;
 
@@ -3400,9 +2925,6 @@ gpuStatePostLoad
     // Ensure all GPUs are available
     NV_ASSERT(gpumgrGetSubDeviceCountFromGpu(pGpu) == numPoweredOn);
 #endif
-
-    NV_ASSERT_OK(
-        osGetPerformanceCounter(&startTimens));
 
     ENGDESCRIPTOR *pEngDescriptorList = gpuGetLoadEngineDescriptors(pGpu);
     NvU32          numEngDescriptors  = gpuGetNumEngDescriptors(pGpu);
@@ -3434,16 +2956,7 @@ gpuStatePostLoad
         if (rmStatus == NV_ERR_NOT_SUPPORTED)
             rmStatus = NV_OK;
         if (rmStatus != NV_OK)
-        {
-            _gpuStatePostLoadEngineFailureStore(
-                pGpu,
-                rmStatus,
-                pEngstate,
-                startTimens,
-                pEngDescriptorList,
-                curEngDescIdx);
             goto gpuStatePostLoad_exit;
-        }
 
         //
         // Release and re-acquire the lock to allow interrupts
@@ -3519,11 +3032,6 @@ gpuStatePostLoad
         gpuLoadFailurePathTest(pGpu, NV_REG_STR_GPU_LOAD_FAILURE_TEST_STAGE_POSTLOAD, 0, NV_TRUE);
 
 gpuStatePostLoad_exit:
-    if (rmStatus != NV_OK)
-    {
-        _gpuStatePostLoadUnknownFailureStore(
-            pGpu, rmStatus);
-    }
     return rmStatus;
 }
 
@@ -3554,10 +3062,6 @@ gpuStatePreUnload
 )
 {
     NV_STATUS           rmStatus = NV_OK;
-    NvU64               startTimens = 0U;
-
-    NV_ASSERT_OK(
-        osGetPerformanceCounter(&startTimens));
 
     rmapiControlCacheFreeNonPersistentCacheForGpu(pGpu->gpuInstance);
 
@@ -3605,14 +3109,6 @@ gpuStatePreUnload
                 {
                     NV_ASSERT(0);
                 }
-
-                _gpuStatePreUnloadEngineFailureStore(
-                    pGpu,
-                    rmStatus,
-                    pEngstate,
-                    startTimens,
-                    pEngDescriptorList,
-                    curEngDescIdx);
             }
             rmStatus = NV_OK;
         }
@@ -3621,11 +3117,6 @@ gpuStatePreUnload
         gpuServiceInterruptsAllGpus(pGpu);
     }
 
-    if (rmStatus != NV_OK)
-    {
-        _gpuStatePreUnloadUnknownFailureStore(
-            pGpu, rmStatus);
-    }
     return rmStatus;
 }
 
@@ -3662,10 +3153,6 @@ gpuStateUnload_IMPL
 {
     NV_STATUS      rmStatus = NV_OK;
     NV_STATUS      fatalErrorStatus = NV_OK;
-    NvU64          startTimens = 0U;
-
-    NV_ASSERT_OK(
-        osGetPerformanceCounter(&startTimens));
 
     NV_ASSERT(!gpumgrGetBcEnabledStatus(pGpu));
 
@@ -3678,12 +3165,7 @@ gpuStateUnload_IMPL
     }
 
     if (rmStatus != NV_OK)
-    {
-        _gpuStateUnloadUnknownFailureStore(
-            pGpu,
-            rmStatus);
         return rmStatus;
-    }
 
     gpuFreeVideoLogging(pGpu);
 
@@ -3742,14 +3224,6 @@ gpuStateUnload_IMPL
                         }
                     }
                 }
-
-                _gpuStateUnloadEngineFailureStore(
-                    pGpu,
-                    rmStatus,
-                    pEngstate,
-                    startTimens,
-                    pEngDescriptorList,
-                    curEngDescIdx);
             }
             rmStatus = NV_OK;
         }
@@ -3772,9 +3246,6 @@ gpuStateUnload_IMPL
             NV_PRINTF(LEVEL_ERROR,
                       "RPC to save host hibernation data failed, status 0x%x\n", rmStatus);
             DBG_BREAKPOINT();
-            _gpuStateUnloadUnknownFailureStore(
-                pGpu,
-                rmStatus);
             return rmStatus;
         }
         // Call vgpuGspTeardownBuffers() to teardown GSP buffers.
@@ -3809,11 +3280,6 @@ gpuStateUnload_IMPL
         rmStatus = fatalErrorStatus;
     }
 
-    if (rmStatus != NV_OK)
-    {
-        _gpuStateUnloadUnknownFailureStore(
-            pGpu, rmStatus);
-    }
     return rmStatus;
 }
 
@@ -3840,14 +3306,10 @@ gpuStatePostUnload
 )
 {
     NV_STATUS rmStatus = NV_OK;
-    NvU64     startTimens = 0U;
 
     ENGDESCRIPTOR *pEngDescriptorList = gpuGetUnloadEngineDescriptors(pGpu);
     NvU32          numEngDescriptors  = gpuGetNumEngDescriptors(pGpu);
     NvU32          curEngDescIdx;
-
-    NV_ASSERT_OK(
-        osGetPerformanceCounter(&startTimens));
 
     // Order is determined by gpuGetChildrenOrder_HAL pulling gpuChildOrderList array
     for (curEngDescIdx = 0; curEngDescIdx < numEngDescriptors; curEngDescIdx++)
@@ -3887,14 +3349,6 @@ gpuStatePostUnload
                 {
                     NV_ASSERT(0);
                 }
-
-                _gpuStatePostUnloadEngineFailureStore(
-                    pGpu,
-                    rmStatus,
-                    pEngstate,
-                    startTimens,
-                    pEngDescriptorList,
-                    curEngDescIdx);
             }
             rmStatus = NV_OK;
         }
@@ -3908,11 +3362,6 @@ gpuStatePostUnload
         NV_ASSERT_OK(_gpuRemoveP2pCapsFromPeerGpus(pGpu));
     }
 
-    if (rmStatus != NV_OK)
-    {
-        _gpuStatePostUnloadUnknownFailureStore(
-            pGpu, rmStatus);
-    }
     return rmStatus;
 }
 
@@ -6632,7 +6081,7 @@ gpuGetSchedulerPolicy_IMPL
             schedPolicy = SCHED_POLICY_DEFAULT;
         }
         // for pre GB20x, when MIG is enabled, only allow fixed share policy
-        else if (IS_MIG_ENABLED(pGpu) &&
+        else if (IS_MIG_IN_USE(pGpu) &&
                 (hypervisorIsVgxHyper() || (IS_VGPU_GSP_PLUGIN_OFFLOAD_ENABLED(pGpu) && !IS_VIRTUAL(pGpu)))
                 && (!IsGB20XorBetter(pGpu))
                 )

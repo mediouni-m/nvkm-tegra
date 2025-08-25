@@ -32,7 +32,6 @@
 #include "nvos.h"
 #include "nvkms-stereo.h"
 #include "nvkms-hdmi.h"
-#include "dp/nvdp-connector.h"
 
 #include <ctrl/ctrl0073/ctrl0073dp.h> // NV0073_CTRL_CMD_DP_GET_LINK_CONFIG_*
 
@@ -644,19 +643,10 @@ static void DpyPostColorSpaceOrRangeSetEvo(NVDpyEvoPtr pDpyEvo)
     colorSpaceChanged = (pApiHeadState->attributes.color.format != colorSpace);
     colorBpcChanged = (pApiHeadState->attributes.color.bpc != colorBpc);
 
-    /* For DP, neither color space nor bpc can be changed without a modeset */
-    if (nvConnectorUsesDPLib(pDpyEvo->pConnectorEvo) &&
+    /* For DP and HDMI FRL, neither color space nor bpc can be changed without a modeset */
+    if ((nvConnectorUsesDPLib(pDpyEvo->pConnectorEvo) ||
+            (pApiHeadState->timings.protocol == NVKMS_PROTOCOL_SOR_HDMI_FRL)) &&
         (colorSpaceChanged || colorBpcChanged)) {
-        return;
-    }
-
-    /*
-     * Hardware does not support HDMI FRL with YUV422, and it is not possible
-     * to downgrade current color bpc on HDMI FRL at this point.
-     */
-    if ((pApiHeadState->timings.protocol == NVKMS_PROTOCOL_SOR_HDMI_FRL) &&
-            ((colorSpace == NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_SPACE_YCbCr422) ||
-             (pApiHeadState->attributes.color.bpc > colorBpc))) {
         return;
     }
 
@@ -678,9 +668,11 @@ static void DpyPostColorSpaceOrRangeSetEvo(NVDpyEvoPtr pDpyEvo)
             const NvKmsDpyOutputColorFormatInfo colorFormatsInfo =
                 nvDpyGetOutputColorFormatInfo(pDpyEvo);
 
-            while (!nvHdmiIsTmdsPossible(pDpyEvo,
-                                         &pApiHeadState->timings,
-                                         &tmpDpyColor)) {
+            while (nvHdmiGetEffectivePixelClockKHz(pDpyEvo,
+                                                   &pApiHeadState->timings,
+                                                   &tmpDpyColor) >
+                       pDpyEvo->maxSingleLinkPixelClockKHz) {
+
                 if(!nvDowngradeColorSpaceAndBpc(pDpyEvo,
                                                 &colorFormatsInfo,
                                                 &tmpDpyColor)) {
@@ -1124,42 +1116,6 @@ static NvBool GetDisplayportSinkIsAudioCapableValidValues(
     return TRUE;
 }
 
-static NvBool SetDisplayportForceEnableFEC(NVDpyEvoRec *pDpyEvo, NvS64 value)
-{
-    NVConnectorEvoPtr pConnectorEvo = pDpyEvo->pConnectorEvo;
-
-    if (!nvConnectorUsesDPLib(pConnectorEvo)) {
-        return FALSE;
-    }
-
-    return nvDPForceEnableFEC(pConnectorEvo, !!value);
-}
-
-static NvBool GetDisplayportForceEnableFEC(const NVDpyEvoRec *pDpyEvo,
-                                           NvS64 *pValue)
-{
-    NVConnectorEvoPtr pConnectorEvo = pDpyEvo->pConnectorEvo;
-
-    if (!nvConnectorUsesDPLib(pConnectorEvo)) {
-        return FALSE;
-    }
-
-    *pValue = nvDPIsFECForceEnabled(pConnectorEvo);
-
-    return TRUE;
-}
-
-static NvBool GetDisplayportForceEnableFECValidValues(
-    const NVDpyEvoRec *pDpyEvo,
-    struct NvKmsAttributeValidValuesCommonReply *pValidValues)
-{
-    if (!nvConnectorUsesDPLib(pDpyEvo->pConnectorEvo)) {
-        return FALSE;
-    }
-
-    return TRUE;
-}
-
 NvS64 nvRMLaneCountToNvKms(NvU32 rmLaneCount)
 {
     switch (rmLaneCount) {
@@ -1448,12 +1404,6 @@ static const struct {
         .set            = NULL,
         .get            = GetDisplayportSinkIsAudioCapable,
         .getValidValues = GetDisplayportSinkIsAudioCapableValidValues,
-        .type           = NV_KMS_ATTRIBUTE_TYPE_BOOLEAN,
-    },
-    [NV_KMS_DPY_ATTRIBUTE_DISPLAYPORT_FORCE_ENABLE_FEC] = {
-        .set            = SetDisplayportForceEnableFEC,
-        .get            = GetDisplayportForceEnableFEC,
-        .getValidValues = GetDisplayportForceEnableFECValidValues,
         .type           = NV_KMS_ATTRIBUTE_TYPE_BOOLEAN,
     },
     [NV_KMS_DPY_ATTRIBUTE_FRAMELOCK_DISPLAY_CONFIG] = {

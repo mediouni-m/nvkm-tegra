@@ -76,6 +76,16 @@
 
 #include <linux/mm.h>
 
+#if !defined(VM_RESERVED)
+#define VM_RESERVED    0x00000000
+#endif
+#if !defined(VM_DONTEXPAND)
+#define VM_DONTEXPAND  0x00000000
+#endif
+#if !defined(VM_DONTDUMP)
+#define VM_DONTDUMP    0x00000000
+#endif
+
 #include <linux/init.h>             /* module_init, module_exit         */
 #include <linux/types.h>            /* pic_t, size_t, __u32, etc        */
 #include <linux/errno.h>            /* error codes                      */
@@ -278,10 +288,49 @@ extern int nv_pat_mode;
 #define NV_CONFIG_PREEMPT_RT 1
 #endif
 
+#ifndef get_cpu
+#define get_cpu() smp_processor_id()
+#define put_cpu()
+#endif
+
+#if defined(NVCPU_X86_64)
+#if !defined(pmd_large)
+#define pmd_large(_pmd) \
+    ((pmd_val(_pmd) & (_PAGE_PSE|_PAGE_PRESENT)) == (_PAGE_PSE|_PAGE_PRESENT))
+#endif
+#endif /* defined(NVCPU_X86_64) */
+
 #define NV_PAGE_COUNT(page) \
   ((unsigned int)page_count(page))
 #define NV_GET_PAGE_FLAGS(page_ptr) \
   (NV_GET_PAGE_STRUCT(page_ptr->phys_addr)->flags)
+
+/*
+ * Before the introduction of VM_PFNMAP, there was an VM_UNPAGED flag.
+ * Drivers which wanted to call remap_pfn_range on normal pages had to use this
+ * VM_UNPAGED flag *and* set PageReserved. With the introduction of VM_PFNMAP,
+ * that restriction went away. This is described in commit
+ *
+ *   2005-10-28 6aab341e0a28aff100a09831c5300a2994b8b986
+ *     ("mm: re-architect the VM_UNPAGED logic")
+ *
+ * , which added VM_PFNMAP and vm_normal_page. Therefore, if VM_PFNMAP is
+ * defined, then we do *not* need to mark a page as reserved, in order to
+ * call remap_pfn_range().
+ */
+#if !defined(VM_PFNMAP)
+#define NV_MAYBE_RESERVE_PAGE(ptr_ptr) \
+  SetPageReserved(NV_GET_PAGE_STRUCT(page_ptr->phys_addr))
+#define NV_MAYBE_UNRESERVE_PAGE(page_ptr) \
+  ClearPageReserved(NV_GET_PAGE_STRUCT(page_ptr->phys_addr))
+#else
+#define NV_MAYBE_RESERVE_PAGE(ptr_ptr)
+#define NV_MAYBE_UNRESERVE_PAGE(page_ptr)
+#endif /* defined(VM_PFNMAP) */
+
+#if !defined(__GFP_COMP)
+#define __GFP_COMP 0
+#endif
 
 #if !defined(DEBUG) && defined(__GFP_NOWARN)
 #define NV_GFP_KERNEL (GFP_KERNEL | __GFP_NOWARN)
@@ -298,9 +347,9 @@ extern int nv_pat_mode;
  * such as Linux/x86-64; the alternative is to use an IOMMU such
  * as the one implemented with the K8 GART, if available.
  */
-#define NV_GFP_DMA32 (NV_GFP_KERNEL | GFP_DMA32)
+#define NV_GFP_DMA32 (GFP_DMA32)
 #else
-#define NV_GFP_DMA32 (NV_GFP_KERNEL)
+#define NV_GFP_DMA32 0
 #endif
 
 #if defined(NVCPU_AARCH64) || defined(NVCPU_RISCV64)
@@ -313,6 +362,10 @@ extern int nv_pat_mode;
 #else
 #define NV_ALLOW_WRITE_COMBINING(mt)    0
 #endif
+#endif
+
+#if !defined(IRQF_SHARED)
+#define IRQF_SHARED SA_SHIRQ
 #endif
 
 #define NV_MAX_RECURRING_WARNING_MESSAGES 10
@@ -347,6 +400,7 @@ extern int nv_pat_mode;
 // RM to report a smaller than max order value.
 #define NV_MAX_PAGE_ORDER (MAX_ORDER - 1)
 #endif // defined(MAX_PAGE_ORDER)
+
 
 #define NV_MEM_TRACKING_PAD_SIZE(size) \
     (size) = NV_ALIGN_UP((size + sizeof(void *)), sizeof(void *))
@@ -513,7 +567,11 @@ static inline pgprot_t nv_adjust_pgprot(pgprot_t vm_prot)
 {
     pgprot_t prot = __pgprot(pgprot_val(vm_prot));
 
+#if defined(pgprot_decrypted)
     return pgprot_decrypted(prot);
+#else
+    return nv_sme_clr(prot);
+#endif // pgprot_decrypted
 }
 
 #if defined(PAGE_KERNEL_NOENC)
@@ -530,10 +588,13 @@ static inline pgprot_t nv_adjust_pgprot(pgprot_t vm_prot)
 
 #define NV_GET_CURRENT_PROCESS()        current->tgid
 #define NV_IN_ATOMIC()                  in_atomic()
+#define NV_LOCAL_BH_DISABLE()           local_bh_disable()
+#define NV_LOCAL_BH_ENABLE()            local_bh_enable()
 #define NV_COPY_TO_USER(to, from, n)    copy_to_user(to, from, n)
 #define NV_COPY_FROM_USER(to, from, n)  copy_from_user(to, from, n)
 
 #define NV_IS_SUSER()                   capable(CAP_SYS_ADMIN)
+#define NV_PCI_DEVICE_NAME(pci_dev)     ((pci_dev)->pretty_name)
 #define NV_CLI()                        local_irq_disable()
 #define NV_SAVE_FLAGS(eflags)           local_save_flags(eflags)
 #define NV_RESTORE_FLAGS(eflags)        local_irq_restore(eflags)
@@ -711,6 +772,17 @@ static inline dma_addr_t nv_phys_to_dma(struct device *dev, NvU64 pa)
 # define minor(x) MINOR(x)
 #endif
 
+#if defined(cpu_relax)
+#define NV_CPU_RELAX() cpu_relax()
+#else
+#define NV_CPU_RELAX() barrier()
+#endif
+
+#ifndef IRQ_RETVAL
+typedef void irqreturn_t;
+#define IRQ_RETVAL(a)
+#endif
+
 #if !defined(PCI_COMMAND_SERR)
 #define PCI_COMMAND_SERR            0x100
 #endif
@@ -827,6 +899,10 @@ extern void *nvidia_stack_t_cache;
  * d50d82faa0c964e31f7a946ba8aba7c715ca7ab0 (4.18) fixes this issue by cleaning
  * up sysfs entry within slab_mutex, so the entry is deleted before a cache with
  * the same attributes could be created.
+ * The definition for sysfs_slab_unlink() was moved to mm/slab.h in commit
+ * 19975f83412f ("mm/slab: move the rest of slub_def.h to mm/slab.h") (6.8).
+ * Since we can't conftest mm/slab.h, use the fact that linux/slub_def.h was
+ * removed by the commit.
  *
  * To workaround this kernel issue, we take two steps:
  * - Create unmergeable caches: a kmem_cache with a constructor is unmergeable.
@@ -838,7 +914,7 @@ extern void *nvidia_stack_t_cache;
  *   wait for the timestamp to increment by at least one to ensure that we do
  *   not hit a name conflict in cache create -> destroy (async) -> create cycle.
  */
-#if !defined(NV_SYSFS_SLAB_UNLINK_PRESENT)
+#if !defined(NV_SYSFS_SLAB_UNLINK_PRESENT) && defined(NV_LINUX_SLUB_DEF_H_PRESENT)
 static inline void nv_kmem_ctor_dummy(void *arg)
 {
     (void)arg;
@@ -866,7 +942,7 @@ static inline void nv_kmem_ctor_dummy(void *arg)
 
 static inline void *nv_kmem_cache_zalloc(struct kmem_cache *k, gfp_t flags)
 {
-#if !defined(NV_SYSFS_SLAB_UNLINK_PRESENT)
+#if !defined(NV_SYSFS_SLAB_UNLINK_PRESENT) && defined(NV_LINUX_SLUB_DEF_H_PRESENT)
     /*
      * We cannot call kmem_cache_zalloc directly as it adds the __GFP_ZERO
      * flag. This flag together with the presence of a slab constructor is
@@ -1143,10 +1219,12 @@ typedef struct nv_dma_map_s {
  * Despite 4K OS pages, we still use 64K P2P pages due to dependent modules still using 64K.
  * Instead of using (4G-4K), use max submap size as (4G-64K) since the mapped IOVA range
  * must be aligned at 64K boundary.
+ * TODO : NV_DMA_SUBMAP_MAX_PAGES should be ((NvU32)(NV_DMA_U32_MAX_4K_PAGES - <GMMU_PAGE_SIZE>).
+ * iGPU supports MAX 2MB page size. So it should be good enough for now.
  */
 #if defined(CONFIG_ARM64_4K_PAGES)
 #define NV_DMA_U32_MAX_4K_PAGES           ((NvU32)((NV_U32_MAX >> PAGE_SHIFT) + 1))
-#define NV_DMA_SUBMAP_MAX_PAGES           ((NvU32)(NV_DMA_U32_MAX_4K_PAGES - 16))
+#define NV_DMA_SUBMAP_MAX_PAGES           ((NvU32)(NV_DMA_U32_MAX_4K_PAGES - 512))
 #else
 #define NV_DMA_SUBMAP_MAX_PAGES           ((NvU32)(NV_U32_MAX >> PAGE_SHIFT))
 #endif
@@ -1466,6 +1544,8 @@ typedef struct nv_linux_state_s {
 
     int (*devfreq_suspend)(struct device *dev);
     int (*devfreq_resume)(struct device *dev);
+    int (*devfreq_enable_boost)(struct device *dev, unsigned int duration);
+    int (*devfreq_disable_boost)(struct device *dev);
 #endif
 } nv_linux_state_t;
 
@@ -1577,7 +1657,7 @@ static inline struct kmem_cache *nv_kmem_cache_create(const char *name, unsigned
     char *name_unique;
     struct kmem_cache *cache;
 
-#if !defined(NV_SYSFS_SLAB_UNLINK_PRESENT)
+#if !defined(NV_SYSFS_SLAB_UNLINK_PRESENT) && defined(NV_LINUX_SLUB_DEF_H_PRESENT)
     size_t len;
     NvU64 tm_ns = nv_ktime_get_raw_ns();
 
@@ -1636,6 +1716,7 @@ extern NvU32 NVreg_EnableUserNUMAManagement;
 extern NvU32 NVreg_RegisterPCIDriver;
 extern NvU32 NVreg_RegisterPlatformDeviceDriver;
 extern NvU32 NVreg_EnableResizableBar;
+extern NvU32 NVreg_TegraGpuPgMask;
 extern NvU32 NVreg_EnableNonblockingOpen;
 
 extern NvU32 num_probed_nv_devices;
@@ -1677,10 +1758,31 @@ static inline NvBool nv_alloc_release(nv_linux_file_private_t *nvlfp, nv_alloc_t
     return NV_FALSE;
 }
 
+/*
+ * RB_EMPTY_ROOT was added in 2.6.18 by this commit:
+ *   2006-06-21  dd67d051529387f6e44d22d1d5540ef281965fdd
+ */
+#if !defined(RB_EMPTY_ROOT)
+#define RB_EMPTY_ROOT(root) ((root)->rb_node == NULL)
+#endif
+
 // Default flags for ISRs
 static inline NvU32 nv_default_irq_flags(nv_state_t *nv)
 {
     NvU32 flags = 0;
+
+    /*
+     * Request IRQs to be disabled in our ISRs to keep consistency across the
+     * supported kernel versions.
+     *
+     * IRQF_DISABLED has been made the default in 2.6.35 with commit e58aa3d2d0cc
+     * from March 2010. And it has been later completely removed in 4.1 with commit
+     * d8bf368d0631 from March 2015. Add it to our flags if it's defined to get the
+     * same behaviour on pre-2.6.35 kernels as on recent ones.
+     */
+#if defined(IRQF_DISABLED)
+    flags |= IRQF_DISABLED;
+#endif
 
     /*
      * For legacy interrupts, also allow sharing. Sharing doesn't make sense

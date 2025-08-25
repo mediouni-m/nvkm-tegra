@@ -862,10 +862,13 @@ p2pGetCapsStatus
     while ((pGpu = gpumgrGetNextGpu(gpuMask, &gpuInstance)) != NULL)
     {
         pKernelNvlink = GPU_GET_KERNEL_NVLINK(pGpu);
-        if (pKernelNvlink != NULL && knvlinkGetDiscoveredLinkMask(pGpu, pKernelNvlink) != 0 &&
-            (pSys->getProperty(pSys, PDB_PROP_SYS_NVSWITCH_IS_PRESENT) ||
-             knvlinkIsNvswitchProxyPresent(pGpu, pKernelNvlink) ||
-             GPU_IS_NVSWITCH_DETECTED(pGpu)))
+        NVLINK_BIT_VECTOR * pBitVector = knvlinkGetDiscoveredLinkMask(pGpu, pKernelNvlink);
+        if ( (pKernelNvlink != NULL)                &&
+             (pBitVector != NULL)                   &&
+             (!bitVectorTestAllCleared(pBitVector)) &&
+             (pSys->getProperty(pSys, PDB_PROP_SYS_NVSWITCH_IS_PRESENT) ||
+                knvlinkIsNvswitchProxyPresent(pGpu, pKernelNvlink) ||
+                GPU_IS_NVSWITCH_DETECTED(pGpu)))
         {
             *pP2PReadCapStatus = NV0000_P2P_CAPS_STATUS_NOT_SUPPORTED;
             *pP2PWriteCapStatus = NV0000_P2P_CAPS_STATUS_NOT_SUPPORTED;

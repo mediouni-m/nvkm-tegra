@@ -217,7 +217,7 @@ struct uvm_mmu_mode_hal_struct
     // Bit pattern used for debug purposes to clobber PTEs which ought to be
     // unused. In practice this will generate a PRIV violation or a physical
     // memory out-of-range error so we can immediately identify bad PTE usage.
-    NvU64 (*poisoned_pte)(void);
+    NvU64 (*poisoned_pte)(uvm_page_tree_t *tree);
 
     // Write a PDE bit-pattern to entry based on the data in allocs (which may
     // point to two items for dual PDEs).
@@ -228,7 +228,7 @@ struct uvm_mmu_mode_hal_struct
     // invalid/clean PDE entries.
     void (*make_pde)(void *entry, uvm_mmu_page_table_alloc_t **allocs, uvm_page_directory_t *dir, NvU32 child_index);
 
-    // size of an entry in a directory/table.  Generally either 8 or 16 bytes.
+    // size of an entry in a directory/table. Generally either 8 or 16 bytes.
     // (in the case of Pascal dual PDEs)
     NvLength (*entry_size)(NvU32 depth);
 
@@ -721,10 +721,6 @@ uvm_gpu_address_t uvm_mmu_gpu_address(uvm_gpu_t *gpu, uvm_gpu_phys_address_t phy
 // Synchronously invalidate cached physical mappings if the gpu requires it (aka
 // dma addresses, IOVAs, and GPAs). See uvm_dma_map_invalidation_t.
 NV_STATUS uvm_mmu_tlb_invalidate_phys(uvm_gpu_t *gpu);
-
-// Invalidate L2 cache when noncoherent sysmem mappings are unmapped.
-// This is done for systems with write-back cache i.e. iGPUs as of now.
-NV_STATUS uvm_mmu_l2_invalidate_noncoh_sysmem(uvm_gpu_t *gpu);
 
 NV_STATUS uvm_test_invalidate_tlb(UVM_TEST_INVALIDATE_TLB_PARAMS *params, struct file *filp);
 

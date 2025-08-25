@@ -33,7 +33,7 @@
 
 #include "nvmisc.h"
 
-#if defined(NV_DRM_AVAILABLE)
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
 
 #if defined(NV_DRM_DRMP_H_PRESENT)
 #include <drm/drmP.h>
@@ -178,4 +178,4 @@ free:
     return ret;
 }
 
-#endif /* NV_DRM_AVAILABLE */
+#endif /* NV_DRM_ATOMIC_MODESET_AVAILABLE */

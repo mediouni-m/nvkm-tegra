@@ -105,9 +105,15 @@
 #include "conftest/patches.h"
 #include "detect-self-hosted.h"
 
+#if defined(NV_BPMP_MRQ_HAS_STRAP_SET) && defined(NV_PM_RUNTIME_AVAILABLE)
+#include <soc/tegra/bpmp-abi.h>
+#endif
+
 #define RM_THRESHOLD_TOTAL_IRQ_COUNT     100000
 #define RM_THRESHOLD_UNAHNDLED_IRQ_COUNT 99900
 #define RM_UNHANDLED_TIMEOUT_US          100000
+
+#define TEGRA264_STRAP_NV_FUSE_CTRL_OPT_GPU 1U
 
 MODULE_LICENSE("Dual MIT/GPL");
 
@@ -522,6 +528,9 @@ nvlink_drivers_init(void)
     return rc;
 }
 
+int nv_init_page_pools(void);
+void nv_destroy_page_pools(void);
+
 static void
 nv_module_state_exit(nv_stack_t *sp)
 {
@@ -531,6 +540,8 @@ nv_module_state_exit(nv_stack_t *sp)
 
     nv_kthread_q_stop(&nv_deferred_close_kthread_q);
     nv_kthread_q_stop(&nv_kthread_q);
+
+    nv_destroy_page_pools();
 
     nv_lock_destroy_locks(sp, nv);
 }
@@ -549,6 +560,12 @@ nv_module_state_init(nv_stack_t *sp)
     }
 
     rc = nv_kthread_q_init(&nv_kthread_q, "nv_queue");
+    if (rc != 0)
+    {
+        goto exit;
+    }
+
+    rc = nv_init_page_pools();
     if (rc != 0)
     {
         goto exit;
@@ -585,6 +602,7 @@ nv_module_state_init(nv_stack_t *sp)
 exit:
     if (rc < 0)
     {
+        nv_destroy_page_pools();
         nv_lock_destroy_locks(sp, nv);
     }
 
@@ -1450,16 +1468,16 @@ static int nv_start_device(nv_state_t *nv, nvidia_stack_t *sp)
     {
         rc = os_alloc_mutex(&nvl->isr_bh_unlocked_mutex);
         if (rc != 0)
-            goto failed_release_irq;
+            goto failed;
         nv_kthread_q_item_init(&nvl->bottom_half_q_item, nvidia_isr_bh_unlocked, (void *)nv);
         rc = nv_kthread_q_init(&nvl->bottom_half_q, nv_device_name);
         if (rc != 0)
-            goto failed_release_irq;
+            goto failed;
         kthread_init = NV_TRUE;
 
         rc = nv_kthread_q_init(&nvl->queue.nvk, "nv_queue");
         if (rc)
-            goto failed_release_irq;
+            goto failed;
         nv->queue = &nvl->queue;
 
         if (nv_platform_use_auto_online(nvl))
@@ -1467,30 +1485,37 @@ static int nv_start_device(nv_state_t *nv, nvidia_stack_t *sp)
             rc = nv_kthread_q_init(&nvl->remove_numa_memory_q,
                                    "nv_remove_numa_memory");
             if (rc)
-                goto failed_release_irq;
+                goto failed;
             remove_numa_memory_kthread_init = NV_TRUE;
         }
     }
 
     if (!rm_init_adapter(sp, nv))
     {
+        if (!(nv->flags & NV_FLAG_USES_MSIX) &&
+            !(nv->flags & NV_FLAG_SOC_DISPLAY))
+        {
+            free_irq(nv->interrupt_line, (void *) nvl);
+        }
+        else if (nv->flags & NV_FLAG_SOC_DISPLAY)
+        {
+            nv_soc_free_irqs(nv);
+        }
+#if defined(NV_LINUX_PCIE_MSI_SUPPORTED)
+        else
+        {
+            nv_free_msix_irq(nvl);
+        }
+#endif
         NV_DEV_PRINTF(NV_DBG_ERRORS, nv,
                       "rm_init_adapter failed, device minor number %d\n",
                       nvl->minor_num);
         rc = -EIO;
-        goto failed_release_irq;
+        goto failed;
     }
 
-    {
-        const NvU8 *uuid = rm_get_gpu_uuid_raw(sp, nv);
-
-        if (uuid != NULL)
-        {
-#if defined(NV_UVM_ENABLE)
-            nv_uvm_notify_start_device(uuid);
-#endif
-        }
-    }
+    /* Generate and cache the UUID for future callers */
+    (void)rm_get_gpu_uuid_raw(sp, nv);
 
     if (!(nv->flags & NV_FLAG_PERSISTENT_SW_STATE))
     {
@@ -1511,26 +1536,6 @@ static int nv_start_device(nv_state_t *nv, nvidia_stack_t *sp)
     rm_unref_dynamic_power(sp, nv, NV_DYNAMIC_PM_FINE);
 
     return 0;
-
-failed_release_irq:
-    if (!(nv->flags & NV_FLAG_PERSISTENT_SW_STATE))
-    {
-        if (!(nv->flags & NV_FLAG_USES_MSIX) &&
-            !(nv->flags & NV_FLAG_SOC_DISPLAY))
-        {
-            free_irq(nv->interrupt_line, (void *) nvl);
-        }
-        else if (nv->flags & NV_FLAG_SOC_DISPLAY)
-        {
-            nv_soc_free_irqs(nv);
-        }
-#if defined(NV_LINUX_PCIE_MSI_SUPPORTED)
-        else
-        {
-            nv_free_msix_irq(nvl);
-        }
-#endif
-    }
 
 failed:
 #if defined(NV_LINUX_PCIE_MSI_SUPPORTED)
@@ -2037,18 +2042,6 @@ static void nv_stop_device(nv_state_t *nv, nvidia_stack_t *sp)
      */
     rm_ref_dynamic_power(sp, nv, NV_DYNAMIC_PM_FINE);
 
-#if defined(NV_UVM_ENABLE)
-    {
-        const NvU8* uuid;
-        // Inform UVM before disabling adapter. Use cached copy
-        uuid = nv_get_cached_uuid(nv);
-        if (uuid != NULL)
-        {
-            // this function cannot fail
-            nv_uvm_notify_stop_device(uuid);
-        }
-    }
-#endif
     /* Adapter is already shutdown as part of nvidia_pci_remove */
     if (!nv->removed)
     {
@@ -2457,7 +2450,6 @@ nvidia_ioctl(
     if (arg_cmd == NV_ESC_WAIT_OPEN_COMPLETE)
     {
         nv_ioctl_wait_open_complete_t *params = arg_copy;
-
         params->rc = nvlfp->open_rc;
         params->adapterStatus = nvlfp->adapter_status;
         goto done_early;
@@ -3715,7 +3707,7 @@ void* NV_API_CALL nv_alloc_kernel_mapping(
         }
         else
         {
-            pages = kvmalloc_array(page_count, sizeof(struct page *), NV_GFP_KERNEL);
+            NV_KMALLOC(pages, sizeof(struct page *) * page_count);
             if (pages == NULL)
             {
                 nv_printf(NV_DBG_ERRORS,
@@ -3728,7 +3720,7 @@ void* NV_API_CALL nv_alloc_kernel_mapping(
 
             virt_addr = nv_vm_map_pages(pages, page_count,
                 at->cache_type == NV_MEMORY_CACHED, at->flags.unencrypted);
-            kvfree(pages);
+            NV_KFREE(pages, sizeof(struct page *) * page_count);
         }
 
         if (virt_addr == 0)
@@ -4475,7 +4467,7 @@ nvidia_suspend(
 
 #if defined(NV_PM_RUNTIME_AVAILABLE)
     /* Handle GenPD suspend sequence for Tegra PCI iGPU */
-    if (dev_is_pci(dev) && nv->is_tegra_pci_igpu_rg_enabled == NV_TRUE)
+    if (dev_is_pci(dev) && nv->is_tegra_pci_igpu_rg_enabled)
     {
         /* Turn on the GPU power before saving PCI configuration */
         pm_runtime_forbid(dev);
@@ -4497,12 +4489,6 @@ nvidia_suspend(
 #endif
 
     down(&nvl->ldata_lock);
-
-    if (!nv->is_pm_supported)
-    {
-        status = NV_ERR_NOT_SUPPORTED;
-        goto done;
-    }
 
     if (((nv->flags & NV_FLAG_OPEN) == 0) &&
         ((nv->flags & NV_FLAG_PERSISTENT_SW_STATE) == 0))
@@ -4579,7 +4565,7 @@ nvidia_resume(
 
 #if defined(NV_PM_RUNTIME_AVAILABLE)
     /* Handle GenPD resume sequence for Tegra PCI iGPU */
-    if (dev_is_pci(dev) && nv->is_tegra_pci_igpu_rg_enabled == NV_TRUE)
+    if (dev_is_pci(dev) && nv->is_tegra_pci_igpu_rg_enabled)
     {
         // Get PCI controller device
         bus  = pci_dev->bus;
@@ -4702,7 +4688,7 @@ nv_suspend_devices(
     {
         nv = NV_STATE_PTR(nvl);
         dev = nvl->dev;
-        if (dev_is_pci(dev) && nv->is_tegra_pci_igpu_rg_enabled == NV_TRUE)
+        if (dev_is_pci(dev) && nv->is_tegra_pci_igpu_rg_enabled)
         {
             nv_printf(NV_DBG_INFO,
                 "NVRM: GPU suspend through procfs is forbidden with Tegra iGPU\n");
@@ -4955,17 +4941,10 @@ int nv_pmops_runtime_suspend(
     struct device *dev
 )
 {
-#if defined(CONFIG_PM_DEVFREQ)
     struct pci_dev *pci_dev = to_pci_dev(dev);
     nv_linux_state_t *nvl = pci_get_drvdata(pci_dev);
-#endif
+    nv_state_t *nv = NV_STATE_PTR(nvl);;
     int err = 0;
-
-    err = nvidia_transition_dynamic_power(dev, NV_TRUE);
-    if (err)
-    {
-        return err;
-    }
 
 #if defined(CONFIG_PM_DEVFREQ)
     if (nvl->devfreq_suspend != NULL)
@@ -4973,14 +4952,33 @@ int nv_pmops_runtime_suspend(
         err = nvl->devfreq_suspend(dev);
         if (err)
         {
-            goto nv_pmops_runtime_suspend_exit;
+            return err;
+        }
+    }
+#endif
+
+    err = nvidia_transition_dynamic_power(dev, NV_TRUE);
+    if (err)
+    {
+        goto nv_pmops_runtime_suspend_exit;
+    }
+
+    if (nv->flags & NV_FLAG_TRIGGER_FLR)
+    {
+        if (nvl->pci_dev)
+        {
+            os_pci_trigger_flr((void *)nvl->pci_dev);
         }
     }
 
     return err;
 
 nv_pmops_runtime_suspend_exit:
-    nvidia_transition_dynamic_power(dev, NV_FALSE);
+#if defined(CONFIG_PM_DEVFREQ)
+    if (nvl->devfreq_resume != NULL)
+    {
+        nvl->devfreq_resume(dev);
+    }
 #endif
     return err;
 }
@@ -4995,6 +4993,12 @@ int nv_pmops_runtime_resume(
 #endif
     int err;
 
+    err = nvidia_transition_dynamic_power(dev, NV_FALSE);
+    if (err)
+    {
+        return err;
+    }
+
 #if defined(CONFIG_PM_DEVFREQ)
     if (nvl->devfreq_resume != NULL)
     {
@@ -5004,22 +5008,11 @@ int nv_pmops_runtime_resume(
             goto nv_pmops_runtime_resume_exit;
         }
     }
-#endif
-
-    err = nvidia_transition_dynamic_power(dev, NV_FALSE);
-#if defined(CONFIG_PM_DEVFREQ)
-    if (err)
-    {
-        goto nv_pmops_runtime_resume_exit;
-    }
 
     return err;
 
 nv_pmops_runtime_resume_exit:
-    if (nvl->devfreq_suspend != NULL)
-    {
-        nvl->devfreq_suspend(dev);
-    }
+    nvidia_transition_dynamic_power(dev, NV_TRUE);
 #endif
     return err;
 }
@@ -5894,8 +5887,9 @@ NvBool NV_API_CALL nv_pci_tegra_pm_init
     // Use autosuspend for GPU with idleness threshold 500 ms
     pm_runtime_set_autosuspend_delay(&pci_dev->dev, 500);
     pm_runtime_use_autosuspend(&pci_dev->dev);
-#endif
     return NV_TRUE;
+#endif
+    return NV_FALSE;
 }
 
 void NV_API_CALL nv_pci_tegra_pm_deinit
@@ -6160,13 +6154,8 @@ void NV_API_CALL nv_get_screen_info(
             if (!registered_fb[i])
                 continue;
 
-            /*
-             * Ensure that either this is a zero-FB SOC GPU with a console in
-             * the system carveout, or it’s a dGPU device with  console mapped
-             * onto its BAR.
-             */
-            if (NV_HAS_CONSOLE_IN_SYSMEM_CARVEOUT(nv) ||
-                NV_IS_CONSOLE_MAPPED(nv, registered_fb[i]->fix.smem_start))
+            /* Make sure base address is mapped to GPU BAR */
+            if (NV_IS_CONSOLE_MAPPED(nv, registered_fb[i]->fix.smem_start))
             {
                 *pPhysicalAddress = registered_fb[i]->fix.smem_start;
                 *pFbWidth = registered_fb[i]->var.xres;
@@ -6214,13 +6203,9 @@ void NV_API_CALL nv_get_screen_info(
             physAddr |= (NvU64)screen_info.ext_lfb_base << 32;
         }
 #endif
-        /*
-         * Ensure that either this is a zero-FB SOC GPU with a console in the
-         * system carveout, or it’s a dGPU device with  console mapped onto its
-         * BAR.
-         */
-        if (NV_HAS_CONSOLE_IN_SYSMEM_CARVEOUT(nv) ||
-            NV_IS_CONSOLE_MAPPED(nv, physAddr))
+
+        /* Make sure base address is mapped to GPU BAR */
+        if (NV_IS_CONSOLE_MAPPED(nv, physAddr))
         {
             *pPhysicalAddress = physAddr;
             *pFbWidth = screen_info.lfb_width;
@@ -6237,7 +6222,7 @@ void NV_API_CALL nv_get_screen_info(
      * If screen info can't be fetched with previous methods, then try
      * to get the base address and size from the memory resource tree.
      */
-    if ((pci_dev != NULL) && !NV_HAS_CONSOLE_IN_SYSMEM_CARVEOUT(nv))
+    if (pci_dev != NULL)
     {
         BUILD_BUG_ON(NV_GPU_BAR_INDEX_IMEM != NV_GPU_BAR_INDEX_FB + 1);
         for (i = NV_GPU_BAR_INDEX_FB; i <= NV_GPU_BAR_INDEX_IMEM; i++)
@@ -6273,6 +6258,79 @@ void NV_API_CALL nv_get_screen_info(
     }
 }
 
+void NV_API_CALL nv_set_gpu_pg_mask
+(
+    nv_state_t *nv
+)
+{
+/*
+ * This function is used to set the GPU PG mask for the Tegra PCI iGPU.
+ * After sending the PG mask to BPMP, GPU needs a FLR(function level reset) or
+ * a GPU reset to make PG mask effective.
+ *
+ * As Tegra iGPU rail-ungate itself is a GPU reset or GPU cold-boot, GPU PG mask could
+ * rely on it and it would be triggered when runtime PM is enabled.
+ *
+ * Make sure the GPU PG feature is allowable only when runtime PM is supported here.
+ */
+#if defined(NV_BPMP_MRQ_HAS_STRAP_SET) && defined(NV_PM_RUNTIME_AVAILABLE)
+    struct mrq_strap_request request;
+    NvS32 ret, api_ret;
+    NV_STATUS status = NV_ERR_NOT_SUPPORTED;
+
+    /*
+     * Only certain Tegra which supports Rail-Gating could use this feature
+     * because making PG mask effective requires a GPU FLR or GPU cold-boot.
+     */
+    if (!nv->is_tegra_pci_igpu_rg_enabled || (nv->flags & NV_FLAG_PERSISTENT_SW_STATE))
+    {
+        nv_printf(NV_DBG_INFO, "NVRM: gpu_pg_mask is not supported.\n");
+        return;
+    }
+
+    // overlay the gpu_pg_mask from module parameter
+    if (NVreg_TegraGpuPgMask != NV_TEGRA_PCI_IGPU_PG_MASK_DEFAULT) {
+        nv_printf(NV_DBG_INFO, "NVRM: overlay gpu_pg_mask with module parameter.\n");
+        nv->tegra_pci_igpu_pg_mask = NVreg_TegraGpuPgMask;
+    }
+
+    if (nv->tegra_pci_igpu_pg_mask == NV_TEGRA_PCI_IGPU_PG_MASK_DEFAULT) {
+        nv_printf(NV_DBG_INFO, "NVRM: Using default gpu_pg_mask. "\
+                                    "There's no need to send BPMP MRQ.\n");
+        return;
+    }
+
+    memset(&request, 0, sizeof(request));
+    request.cmd = STRAP_SET;
+    request.id = TEGRA264_STRAP_NV_FUSE_CTRL_OPT_GPU;
+    request.value = nv->tegra_pci_igpu_pg_mask;
+
+    status = nv_bpmp_send_mrq(nv,
+                           MRQ_STRAP,
+                           &request,
+                           sizeof(request),
+                           NULL,
+                           0,
+                           &ret,
+                           &api_ret);
+
+    if (status != NV_OK)
+    {
+        nv_printf(NV_DBG_ERRORS, "NVRM: failed to call bpmp_send_mrq\n");
+        return;
+    }
+    if (api_ret)
+    {
+        nv_printf(NV_DBG_ERRORS, "NVRM: BPMP call for gpu_pg_mask %d failed, rv = %d\n",\
+                                                    nv->tegra_pci_igpu_pg_mask, api_ret);
+        return;
+    }
+
+    nv_printf(NV_DBG_INFO, "NVRM: set gpu_pg_mask %d success\n", nv->tegra_pci_igpu_pg_mask);
+#else
+    nv_printf(NV_DBG_INFO, "NVRM: gpu_pg_mask configuration is not supported\n");
+#endif // defined(NV_BPMP_MRQ_HAS_STRAP_SET) && defined(NV_PM_RUNTIME_AVAILABLE)
+}
 
 module_init(nvidia_init_module);
 module_exit(nvidia_exit_module);

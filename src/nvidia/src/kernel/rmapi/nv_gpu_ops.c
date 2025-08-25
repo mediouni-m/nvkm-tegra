@@ -121,7 +121,6 @@
 #include <kernel/gpu/nvlink/common_nvlink.h>
 #include <kernel/rmapi/mapping_list.h>
 #include <mem_mgr/fabric_vaspace.h>
-#include <mem_mgr/fla_mem.h>
 #include <mem_mgr/gpu_vaspace.h>
 #include <mem_mgr/vaspace.h>
 #include <mmu/gmmu_fmt.h>
@@ -2764,7 +2763,7 @@ static NvU32 getNvlinkConnectionToGpu(const NV2080_CTRL_CMD_NVLINK_GET_NVLINK_ST
     NvU16 bus      = gpuGetBus(pGpu);
     NvU16 device   = gpuGetDevice(pGpu);
     NvU32 bwMBps   = 0;
-    NV2080_NVLINK_BIT_VECTOR localLinkMask;
+    NVLINK_BIT_VECTOR localLinkMask;
 
     status = convertLinkMasksToBitVector(&nvlinkStatus->enabledLinkMask,
                                          sizeof(nvlinkStatus->enabledLinkMask),
@@ -2861,7 +2860,7 @@ static NvU32 getNvlinkConnectionToNpu(const NV2080_CTRL_CMD_NVLINK_GET_NVLINK_ST
     NV_STATUS status;
     NvU32 bwMBps   = 0;
     NvU32 version  = NV2080_CTRL_NVLINK_STATUS_NVLINK_VERSION_INVALID;
-    NV2080_NVLINK_BIT_VECTOR localLinkMask;
+    NVLINK_BIT_VECTOR localLinkMask;
 
     status = convertLinkMasksToBitVector(&nvlinkStatus->enabledLinkMask,
                                     sizeof(nvlinkStatus->enabledLinkMask),
@@ -2920,7 +2919,7 @@ static NvU32 getNvlinkConnectionToSwitch(const NV2080_CTRL_CMD_NVLINK_GET_NVLINK
     NV_STATUS status;
     NvU32 bwMBps   = 0;
     NvU32 version  = NV2080_CTRL_NVLINK_STATUS_NVLINK_VERSION_INVALID;
-    NV2080_NVLINK_BIT_VECTOR localLinkMask;
+    NVLINK_BIT_VECTOR localLinkMask;
 
     status = convertLinkMasksToBitVector(&nvlinkStatus->enabledLinkMask,
                                          sizeof(nvlinkStatus->enabledLinkMask),
@@ -3136,6 +3135,18 @@ static NV_STATUS getNvlinkP2PCaps(struct gpuDevice *device1,
     return NV_OK;
 }
 
+// TODO: Bug 3264814: [HOPPER][RM] Support Bar1 P2P PCIE Atomics
+// The logic here should consider bus topology and routing between
+// the two GPUs.
+NvBool _nvGpuOpsIsBar1P2pAtomicEnabled(struct gpuSession *session, OBJGPU *pMappingGpu, OBJGPU *pOwningGpu)
+{
+    NvU32 arch;
+    NV_STATUS status = _nvGpuOpsGetDeviceArchByGpuId(session, pOwningGpu->gpuId, &arch);
+
+    NV_ASSERT_OR_RETURN(status == NV_OK, 0);
+    return arch >= GPU_ARCHITECTURE_BLACKWELL_GB1XX;
+}
+
 NV_STATUS nvGpuOpsGetP2PCaps(struct gpuDevice *device1,
                              struct gpuDevice *device2,
                              getP2PCapsParams *p2pCapsParams)
@@ -3175,6 +3186,8 @@ NV_STATUS nvGpuOpsGetP2PCaps(struct gpuDevice *device1,
     p2pCapsParams->bar1DmaAddress[1]  = (NvU64)-1;
     p2pCapsParams->bar1DmaSize[0]     = (NvU64)0;
     p2pCapsParams->bar1DmaSize[1]     = (NvU64)0;
+    p2pCapsParams->bar1PcieAtomics[0] = NV_FALSE;
+    p2pCapsParams->bar1PcieAtomics[1] = NV_FALSE;
     p2pCapsParams->p2pLink         = UVM_LINK_TYPE_NONE;
 
     status = getSystemP2PCaps(device1, device2, &p2pCaps,
@@ -3243,6 +3256,9 @@ NV_STATUS nvGpuOpsGetP2PCaps(struct gpuDevice *device1,
                                               &p2pCapsParams->bar1DmaAddress[0],
                                               &p2pCapsParams->bar1DmaSize[0]),
                     cleanup);
+                p2pCapsParams->bar1PcieAtomics[0] = _nvGpuOpsIsBar1P2pAtomicEnabled(device1->session,
+                                                                                    pLocalGpu,
+                                                                                    pRemoteGpu);
 
                 // Get BAR1 P2P DMA info using from peer to local
                 NV_CHECK_OK_OR_GOTO(status, LEVEL_ERROR,
@@ -3252,6 +3268,9 @@ NV_STATUS nvGpuOpsGetP2PCaps(struct gpuDevice *device1,
                                               &p2pCapsParams->bar1DmaAddress[1],
                                               &p2pCapsParams->bar1DmaSize[1]),
                     cleanup);
+                p2pCapsParams->bar1PcieAtomics[1] = _nvGpuOpsIsBar1P2pAtomicEnabled(device2->session,
+                                                                                    pRemoteGpu,
+                                                                                    pLocalGpu);
             }
 
             p2pCapsParams->p2pLink               = UVM_LINK_TYPE_PCIE;
@@ -3556,12 +3575,7 @@ static GMMU_APERTURE nvGpuOpsGetExternalAllocAperture(struct gpuSession *session
 
         if (isBar1P2PSupported)
         {
-            NvU32 arch;
-            NV_STATUS status = _nvGpuOpsGetDeviceArchByGpuId(session, pMemDesc->pGpu->gpuId, &arch);
-
-            NV_ASSERT_OR_RETURN(status == NV_OK, GMMU_APERTURE_INVALID);
-
-            if (arch >= GPU_ARCHITECTURE_BLACKWELL_GB1XX)
+            if (_nvGpuOpsIsBar1P2pAtomicEnabled(session, NULL, pMemDesc->pGpu))
             {
                 return GMMU_APERTURE_SYS_COH;
             }
@@ -4062,7 +4076,6 @@ nvGpuOpsBuildExternalAllocPtes
 
     if (aperture == GMMU_APERTURE_PEER)
     {
-        FlaMemory* pFlaMemory = dynamicCast(pMemory, FlaMemory);
         nvFieldSet32(&pPteFmt->fldPeerIndex, peerId, pte.v8);
 
         //
@@ -4075,7 +4088,6 @@ nvGpuOpsBuildExternalAllocPtes
         if (
             (memdescGetAddressSpace(pMemDesc) == ADDR_FABRIC_MC) ||
             (memdescGetAddressSpace(pMemDesc) == ADDR_FABRIC_V2) ||
-            (pFlaMemory != NULL) ||
             (memdescIsEgm(pMemDesc) && (pMappingGpu == pMemDesc->pGpu)))
         {
             fabricBaseAddress = NVLINK_INVALID_FABRIC_ADDR;
@@ -4377,8 +4389,6 @@ nvGpuOpsBuildExternalAllocPhysAddrs
 
     if (aperture == GMMU_APERTURE_PEER)
     {
-        FlaMemory* pFlaMemory = dynamicCast(pMemory, FlaMemory);
-
         //
         // Any fabric memory descriptors are pre-encoded with the fabric base address
         // use NVLINK_INVALID_FABRIC_ADDR to avoid encoding twice
@@ -4389,7 +4399,6 @@ nvGpuOpsBuildExternalAllocPhysAddrs
         if (
             (memdescGetAddressSpace(pMemDesc) == ADDR_FABRIC_MC) ||
             (memdescGetAddressSpace(pMemDesc) == ADDR_FABRIC_V2) ||
-            (pFlaMemory != NULL) ||
             (memdescIsEgm(pMemDesc) && (pMappingGpu == pMemDesc->pGpu)))
         {
             fabricBaseAddress = NVLINK_INVALID_FABRIC_ADDR;
@@ -4503,8 +4512,6 @@ NV_STATUS nvGpuOpsGetExternalAllocPtesOrPhysAddrs(struct gpuAddressSpace *vaSpac
     NvBool isIndirectPeerSupported = NV_FALSE;
     NvBool isBar1P2PSupported = NV_FALSE;
     OBJVASPACE *pVAS = NULL;
-    FlaMemory *pFlaMemory = NULL;
-    OBJGPU    *pSrcGpu = NULL;
     OBJGPU    *pPeerGpu = NULL;
     RsClient  *pClient;
     MEMORY_DESCRIPTOR *pAdjustedMemDesc = NULL;
@@ -4622,8 +4629,7 @@ NV_STATUS nvGpuOpsGetExternalAllocPtesOrPhysAddrs(struct gpuAddressSpace *vaSpac
         }
     }
     else if (memdescGetAddressSpace(pAdjustedMemDesc) == ADDR_FBMEM &&
-             (pAdjustedMemDesc->pGpu->gpuId != pMappingGpu->gpuId ||
-              dynamicCast(pMemory, FlaMemory)))
+             (pAdjustedMemDesc->pGpu->gpuId != pMappingGpu->gpuId))
     {
         if (gpumgrCheckIndirectPeer(pAdjustedMemDesc->pGpu, pMappingGpu))
         {
@@ -4631,19 +4637,8 @@ NV_STATUS nvGpuOpsGetExternalAllocPtesOrPhysAddrs(struct gpuAddressSpace *vaSpac
         }
         else
         {
-            pFlaMemory = dynamicCast(pMemory, FlaMemory);
-            if (pFlaMemory != NULL)
-            {
-                pSrcGpu = gpumgrGetGpu(pFlaMemory->peerGpuInst);
-                if (!pSrcGpu)
-                {
-                    status = NV_ERR_INVALID_ARGUMENT;
-                    goto freeGpaMemdesc;
-                }
-            }
-
             status = nvGpuOpsGetExternalAllocP2pInfo(vaSpace->device->session,
-                                                       (pFlaMemory) ? (pSrcGpu) :(pAdjustedMemDesc->pGpu),
+                                                       pAdjustedMemDesc->pGpu,
                                                        pMappingGpu,
                                                        &isPeerSupported,
                                                        &isBar1P2PSupported,
@@ -4659,7 +4654,7 @@ NV_STATUS nvGpuOpsGetExternalAllocPtesOrPhysAddrs(struct gpuAddressSpace *vaSpac
         // Note: This check could be avoided if we could know that pMemDesc->pGpu is always the SLI master i.e. same
         // as the pGPU returned by CliSetGpuContext.
         //
-        if (!pFlaMemory && pAdjustedMemDesc->pGpu->deviceInstance == pMappingGpu->deviceInstance)
+        if (pAdjustedMemDesc->pGpu->deviceInstance == pMappingGpu->deviceInstance)
         {
             isPeerSupported = NV_FALSE;
             isSliSupported = NV_TRUE;
@@ -8259,6 +8254,7 @@ static void setCeCaps(const NvU8 *rmCeCaps, gpuCeCaps *ceCaps)
     ceCaps->sysmem      = !!NV2080_CTRL_CE_GET_CAP(rmCeCaps, NV2080_CTRL_CE_CAPS_CE_SYSMEM);
     ceCaps->p2p         = !!NV2080_CTRL_CE_GET_CAP(rmCeCaps, NV2080_CTRL_CE_CAPS_CE_P2P);
     ceCaps->secure      = !!NV2080_CTRL_CE_GET_CAP(rmCeCaps, NV2080_CTRL_CE_CAPS_CE_CC_SECURE);
+    ceCaps->scrub       = !!NV2080_CTRL_CE_GET_CAP(rmCeCaps, NV2080_CTRL_CE_CAPS_CE_SCRUB);
 }
 
 static NV_STATUS queryCopyEngines(struct gpuDevice *gpu, gpuCesCaps *cesCaps)
@@ -10061,6 +10057,8 @@ NV_STATUS nvGpuOpsRetainChannel(struct gpuAddressSpace *vaSpace,
         goto error;
     }
 
+    channelInstanceInfo->workSubmissionToken = params.workSubmitToken;
+
     // In Turing+ gpus, the CLEAR_FAULTED method requires a RM-provided handle
     // to identify the channel.
     //
@@ -10074,7 +10072,6 @@ NV_STATUS nvGpuOpsRetainChannel(struct gpuAddressSpace *vaSpace,
     {
         void *bar0Mapping = gpuBar0BaseAddress(pGpu);
         NvU32 chramPri;
-        NvU32 runlistPri;
 
         NV_ASSERT_OK_OR_GOTO(status, kfifoEngineInfoXlate_HAL(pGpu,
                                                               GPU_GET_KERNEL_FIFO(pGpu),
@@ -10087,14 +10084,32 @@ NV_STATUS nvGpuOpsRetainChannel(struct gpuAddressSpace *vaSpace,
 
         channelInstanceInfo->pChramChannelRegister = (NvU32 *)((NvU8*)bar0Mapping + chramPri);
 
-        NV_ASSERT_OK_OR_GOTO(status, kfifoEngineInfoXlate_HAL(pGpu,
-                                                              GPU_GET_KERNEL_FIFO(pGpu),
-                                                              ENGINE_INFO_TYPE_RUNLIST,
-                                                              kchannelGetRunlistId(pKernelChannel),
-                                                              ENGINE_INFO_TYPE_RUNLIST_PRI_BASE,
-                                                              &runlistPri), error);
+        if (isDeviceHopperPlus(device))
+        {
+            channelInstanceInfo->workSubmissionOffset = (NvU32 *)((NvU8*)bar0Mapping +
+                    GPU_GET_VREG_OFFSET(pGpu, NV_VIRTUAL_FUNCTION_DOORBELL));
+        }
+        else
+        {
+            NvU32 runlistPri;
+            NvU32 val = 0;
 
-        channelInstanceInfo->pRunlistPRIBaseRegister = (NvU32 *)((NvU8*)bar0Mapping + runlistPri);
+            NV_ASSERT_OK_OR_GOTO(status, kfifoEngineInfoXlate_HAL(pGpu,
+                                                                  GPU_GET_KERNEL_FIFO(pGpu),
+                                                                  ENGINE_INFO_TYPE_RUNLIST,
+                                                                  kchannelGetRunlistId(pKernelChannel),
+                                                                  ENGINE_INFO_TYPE_RUNLIST_PRI_BASE,
+                                                                  &runlistPri), error);
+
+            channelInstanceInfo->workSubmissionOffset = (NvU32 *)((NvU8*)bar0Mapping +
+                    runlistPri + NV_RUNLIST_INTERNAL_DOORBELL);
+
+            // GFID is not required since UVM clears a faulted channel with a SW
+            // method on SRIOV. On baremetal, GFID is always zero.
+            val = FLD_SET_DRF_NUM(_RUNLIST, _INTERNAL_DOORBELL, _CHID, channel->chId, val);
+            val = FLD_SET_DRF_NUM(_RUNLIST, _INTERNAL_DOORBELL, _GFID, 0, val);
+            channelInstanceInfo->workSubmissionToken = val;
+        }
     }
 
     status = _nvGpuOpsRetainChannelResources(device,

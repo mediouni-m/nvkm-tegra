@@ -181,6 +181,43 @@ gpuWritePcieConfigCycle_GB202
     return NV_OK;
 }
 
+//
+// Workaround for Bug 5041782.
+//
+// This function is not created through HAL infrastructure. It needs to be
+// called when OBJGPU is not created. HAL infrastructure can't be used for
+// this case, so it has been added manually. It will be invoked directly by
+// gpumgrWaitForBarFirewall() after checking the GPU devId.
+//
+// See kfspWaitForSecureBoot_GH100
+#define GPU_FSP_BOOT_COMPLETION_TIMEOUT_US 4000000
+NvBool gpuWaitForBarFirewall_GB202(NvU32 domain, NvU8 bus, NvU8 device, NvU8 function)
+{
+    NvU32 data;
+    NvU32 timeUs = 0;
+    void *hPci = osPciInitHandle(domain, bus, device, function, NULL, NULL);
+
+    while (timeUs < GPU_FSP_BOOT_COMPLETION_TIMEOUT_US)
+    {
+        data = osPciReadDword(hPci,
+            NV_EP_PCFG_GPU_VSEC_DEBUG_SEC_2);
+
+        // Firewall is lowered if 0
+        if (DRF_VAL(_EP_PCFG_GPU,
+                    _VSEC_DEBUG_SEC_2,
+                    _BAR_FIREWALL_ENGAGE,
+                    data) == 0)
+        {
+            return NV_TRUE;
+        }
+
+        osDelayUs(1000);
+        timeUs += 1000;
+    }
+
+    return NV_FALSE;
+}
+
 /*!
  * @brief        Handle SEC_FAULT
  *

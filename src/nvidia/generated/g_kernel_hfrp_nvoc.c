@@ -204,7 +204,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__KernelHFRP =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_khfrpDestruct(KernelHFRP*);
 void __nvoc_dtor_OBJENGSTATE(OBJENGSTATE*);
 void __nvoc_dtor_KernelHFRP(KernelHFRP *pThis) {
     __nvoc_khfrpDestruct(pThis);

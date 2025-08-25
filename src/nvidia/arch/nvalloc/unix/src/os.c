@@ -925,11 +925,11 @@ NV_STATUS osAllocPagesInternal(
     // For carveout, the memory is already reserved so we don't have
     // to allocate memory.
     //
-    if (memdescIsCarveoutMemory(pMemDesc) ||
+    if (memdescGetFlag(pMemDesc, MEMDESC_FLAGS_ALLOC_FROM_SCANOUT_CARVEOUT) ||
         memdescGetFlag(pMemDesc, MEMDESC_FLAGS_GUEST_ALLOCATED))
     {
-        // We only support carveout with contiguous memory.
-        if (memdescIsCarveoutMemory(pMemDesc) &&
+        // We only support scanout carveout with contiguous memory.
+        if (memdescGetFlag(pMemDesc, MEMDESC_FLAGS_ALLOC_FROM_SCANOUT_CARVEOUT) &&
             !memdescGetContiguity(pMemDesc, AT_CPU))
         {
             status = NV_ERR_NOT_SUPPORTED;
@@ -955,7 +955,7 @@ NV_STATUS osAllocPagesInternal(
             cpuCacheAttrib,
             memdescGetGuestId(pMemDesc),
             memdescGetPteArray(pMemDesc, AT_CPU),
-            memdescIsCarveoutMemory(pMemDesc),
+            memdescGetFlag(pMemDesc, MEMDESC_FLAGS_ALLOC_FROM_SCANOUT_CARVEOUT),
             &pMemData);
     }
     else
@@ -2000,6 +2000,10 @@ void osGetTimeoutParams(OBJGPU *pGpu, NvU32 *pTimeoutUs, NvU32 *pScale, NvU32 *p
             *pTimeoutUs = 30 * 1000000;
             break;
         }
+
+        // Temporary WAR: increase GSP timeout on GB20b, bug 5204827
+        if (IsGB20B(pGpu) && !pGpu->gspRmInitialized)
+            *pTimeoutUs = 10 * 1000000;
     }
 
     *pFlags = GPU_TIMEOUT_FLAGS_OSTIMER;
@@ -3058,6 +3062,11 @@ cleanup:
     return rmStatus;
 }
 
+NV_STATUS osTegraiGpuPerfBoost(OBJGPU *pGpu, NvBool enable, NvU32 duration)
+{
+    return os_tegra_igpu_perf_boost(pGpu->pOsGpuInfo, enable, duration);
+}
+
 NV_STATUS osGetVersion(NvU32 *majorVer, NvU32 *minorVer, NvU32 *buildNum, NvU16 *unusedPatchVersion, NvU16 *unusedProductType)
 {
     os_version_info osVersionInfo;
@@ -3424,7 +3433,7 @@ osIovaMap
     // address is same as the DMA address.
     //
     //
-    if (memdescIsCarveoutMemory(pIovaMapping->pPhysMemDesc) ||
+    if (memdescGetFlag(pIovaMapping->pPhysMemDesc, MEMDESC_FLAGS_ALLOC_FROM_SCANOUT_CARVEOUT) ||
         memdescGetFlag(pIovaMapping->pPhysMemDesc, MEMDESC_FLAGS_GUEST_ALLOCATED))
     {
         return NV_OK;
@@ -3597,7 +3606,7 @@ osIovaUnmap
     // For guest-allocated or carveout memory, we never actually remapped the
     // memory, so we shouldn't try to unmap it here.
     //
-    if (memdescIsCarveoutMemory(pIovaMapping->pPhysMemDesc) ||
+    if (memdescGetFlag(pIovaMapping->pPhysMemDesc, MEMDESC_FLAGS_ALLOC_FROM_SCANOUT_CARVEOUT) ||
         memdescGetFlag(pIovaMapping->pPhysMemDesc, MEMDESC_FLAGS_GUEST_ALLOCATED))
     {
         return;

@@ -121,19 +121,17 @@ const struct NVOC_CLASS_DEF __nvoc_class_def_ComputeInstanceSubscription =
     /*pExportInfo=*/        &__nvoc_export_info__ComputeInstanceSubscription
 };
 
-// By default, all exported methods are enabled.
 #if !defined(NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG)
 #define NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(x)      (0)
 #endif
 
-// Exported method array
 static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_ComputeInstanceSubscription[] = 
 {
     {               /*  [0] */
 #if NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x109u)
         /*pFunc=*/      (void (*)(void)) NULL,
 #else
-        /*pFunc=*/      (void (*)(void)) &cisubscriptionCtrlCmdGetUuid_IMPL,
+        /*pFunc=*/      (void (*)(void)) cisubscriptionCtrlCmdGetUuid_IMPL,
 #endif // NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x109u)
         /*flags=*/      0x109u,
         /*accessRight=*/0x0u,
@@ -144,6 +142,7 @@ static const struct NVOC_EXPORTED_METHOD_DEF __nvoc_exported_method_def_ComputeI
         /*func=*/       "cisubscriptionCtrlCmdGetUuid"
 #endif
     },
+
 };
 
 
@@ -410,7 +409,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__ComputeInstanceSubscription =
     /*pExportEntries=*/ __nvoc_exported_method_def_ComputeInstanceSubscription
 };
 
-void __nvoc_cisubscriptionDestruct(ComputeInstanceSubscription*);
 void __nvoc_dtor_GpuResource(GpuResource*);
 void __nvoc_dtor_ComputeInstanceSubscription(ComputeInstanceSubscription *pThis) {
     __nvoc_cisubscriptionDestruct(pThis);
@@ -444,11 +442,18 @@ __nvoc_ctor_ComputeInstanceSubscription_exit:
 // Vtable initialization
 static void __nvoc_init_funcTable_ComputeInstanceSubscription_1(ComputeInstanceSubscription *pThis) {
     PORT_UNREFERENCED_VARIABLE(pThis);
-} // End __nvoc_init_funcTable_ComputeInstanceSubscription_1
+
+    // cisubscriptionCtrlCmdGetUuid -- exported (id=0xc6380101)
+#if !NVOC_EXPORTED_METHOD_DISABLED_BY_FLAG(0x109u)
+    pThis->__cisubscriptionCtrlCmdGetUuid__ = &cisubscriptionCtrlCmdGetUuid_IMPL;
+#endif
+} // End __nvoc_init_funcTable_ComputeInstanceSubscription_1 with approximately 1 basic block(s).
 
 
-// Initialize vtable(s) for 25 virtual method(s).
+// Initialize vtable(s) for 26 virtual method(s).
 void __nvoc_init_funcTable_ComputeInstanceSubscription(ComputeInstanceSubscription *pThis) {
+
+    // Initialize vtable(s) with 1 per-object function pointer(s).
     __nvoc_init_funcTable_ComputeInstanceSubscription_1(pThis);
 }
 

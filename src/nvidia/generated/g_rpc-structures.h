@@ -867,14 +867,7 @@ typedef struct rpc_ctrl_get_nvlink_status_v28_09
     NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS_v28_09 ctrlParams;
 } rpc_ctrl_get_nvlink_status_v28_09;
 
-typedef struct rpc_ctrl_get_nvlink_status_v2B_11
-{
-    NvHandle   hClient;
-    NvHandle   hObject;
-    NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS_v2B_11 ctrlParams;
-} rpc_ctrl_get_nvlink_status_v2B_11;
-
-typedef rpc_ctrl_get_nvlink_status_v2B_11 rpc_ctrl_get_nvlink_status_v;
+typedef rpc_ctrl_get_nvlink_status_v28_09 rpc_ctrl_get_nvlink_status_v;
 
 typedef struct rpc_ctrl_get_p2p_caps_v1F_0D
 {
@@ -1234,14 +1227,7 @@ typedef struct rpc_ctrl_gpu_get_info_v2_v2B_0C
     NV2080_CTRL_GPU_GET_INFO_V2_PARAMS_v2B_0C params;
 } rpc_ctrl_gpu_get_info_v2_v2B_0C;
 
-typedef struct rpc_ctrl_gpu_get_info_v2_v2B_13
-{
-    NvHandle   hClient;
-    NvHandle   hObject;
-    NV2080_CTRL_GPU_GET_INFO_V2_PARAMS_v2B_13 params;
-} rpc_ctrl_gpu_get_info_v2_v2B_13;
-
-typedef rpc_ctrl_gpu_get_info_v2_v2B_13 rpc_ctrl_gpu_get_info_v2_v;
+typedef rpc_ctrl_gpu_get_info_v2_v2B_0C rpc_ctrl_gpu_get_info_v2_v;
 
 typedef struct rpc_update_gpm_guest_buffer_info_v27_01
 {
@@ -1664,7 +1650,7 @@ typedef rpc_ucode_libos_print_v1E_08 rpc_ucode_libos_print_v;
 
 typedef struct rpc_init_done_v17_00
 {
-    NvU32      not_used;
+    NvBool     bIsD3Hot;
 } rpc_init_done_v17_00;
 
 typedef rpc_init_done_v17_00 rpc_init_done_v;
@@ -1924,16 +1910,6 @@ typedef struct rpc_setup_hibernation_buffer_v2A_06
 } rpc_setup_hibernation_buffer_v2A_06;
 
 typedef rpc_setup_hibernation_buffer_v2A_06 rpc_setup_hibernation_buffer_v;
-
-typedef struct rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12
-{
-    NvHandle   hClient;
-    NvHandle   hObject;
-    NvU32      status;
-    NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS_v2B_12 ctrlParams;
-} rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12;
-
-typedef rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12 rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v;
 
 
 #endif
@@ -5637,43 +5613,6 @@ static vmiopd_mdesc_t vmiopd_mdesc_t_rpc_ctrl_get_nvlink_status_v23_04 = {
 };
 #endif
 
-#ifndef SKIP_PRINT_rpc_ctrl_get_nvlink_status_v2B_11
-static vmiopd_fdesc_t vmiopd_fdesc_t_rpc_ctrl_get_nvlink_status_v2B_11[] = {
-    {
-        .vtype                = vtype_NvHandle,
-        .offset               = NV_OFFSETOF(rpc_ctrl_get_nvlink_status_v2B_11, hClient),
-        #if (defined(DEBUG) || defined(DEVELOP))
-        .name                 = "hClient"
-        #endif
-    },
-    {
-        .vtype                = vtype_NvHandle,
-        .offset               = NV_OFFSETOF(rpc_ctrl_get_nvlink_status_v2B_11, hObject),
-        #if (defined(DEBUG) || defined(DEVELOP))
-        .name                 = "hObject"
-        #endif
-    },
-    {
-        .vtype                = vtype_NV2080_CTRL_CMD_NVLINK_GET_NVLINK_STATUS_PARAMS_v2B_11,
-        .offset               = NV_OFFSETOF(rpc_ctrl_get_nvlink_status_v2B_11, ctrlParams),
-        #if (defined(DEBUG) || defined(DEVELOP))
-        .name                 = "ctrlParams"
-        #endif
-    },
-    {
-        .vtype        = vt_end
-    }
-};
-
-static vmiopd_mdesc_t vmiopd_mdesc_t_rpc_ctrl_get_nvlink_status_v2B_11 = {
-    #if (defined(DEBUG) || defined(DEVELOP))
-    .name = "rpc_ctrl_get_nvlink_status",
-    #endif
-    .header_length = sizeof(rpc_ctrl_get_nvlink_status_v2B_11),
-    .fdesc = vmiopd_fdesc_t_rpc_ctrl_get_nvlink_status_v2B_11
-};
-#endif
-
 #ifndef SKIP_PRINT_rpc_ctrl_get_nvlink_status_v28_09
 static vmiopd_fdesc_t vmiopd_fdesc_t_rpc_ctrl_get_nvlink_status_v28_09[] = {
     {
@@ -7255,43 +7194,6 @@ static vmiopd_mdesc_t vmiopd_mdesc_t_rpc_ctrl_gpu_get_info_v2_v2B_05 = {
     #endif
     .header_length = sizeof(rpc_ctrl_gpu_get_info_v2_v2B_05),
     .fdesc = vmiopd_fdesc_t_rpc_ctrl_gpu_get_info_v2_v2B_05
-};
-#endif
-
-#ifndef SKIP_PRINT_rpc_ctrl_gpu_get_info_v2_v2B_13
-static vmiopd_fdesc_t vmiopd_fdesc_t_rpc_ctrl_gpu_get_info_v2_v2B_13[] = {
-    {
-        .vtype                = vtype_NvHandle,
-        .offset               = NV_OFFSETOF(rpc_ctrl_gpu_get_info_v2_v2B_13, hClient),
-        #if (defined(DEBUG) || defined(DEVELOP))
-        .name                 = "hClient"
-        #endif
-    },
-    {
-        .vtype                = vtype_NvHandle,
-        .offset               = NV_OFFSETOF(rpc_ctrl_gpu_get_info_v2_v2B_13, hObject),
-        #if (defined(DEBUG) || defined(DEVELOP))
-        .name                 = "hObject"
-        #endif
-    },
-    {
-        .vtype                = vtype_NV2080_CTRL_GPU_GET_INFO_V2_PARAMS_v2B_13,
-        .offset               = NV_OFFSETOF(rpc_ctrl_gpu_get_info_v2_v2B_13, params),
-        #if (defined(DEBUG) || defined(DEVELOP))
-        .name                 = "params"
-        #endif
-    },
-    {
-        .vtype        = vt_end
-    }
-};
-
-static vmiopd_mdesc_t vmiopd_mdesc_t_rpc_ctrl_gpu_get_info_v2_v2B_13 = {
-    #if (defined(DEBUG) || defined(DEVELOP))
-    .name = "rpc_ctrl_gpu_get_info_v2",
-    #endif
-    .header_length = sizeof(rpc_ctrl_gpu_get_info_v2_v2B_13),
-    .fdesc = vmiopd_fdesc_t_rpc_ctrl_gpu_get_info_v2_v2B_13
 };
 #endif
 
@@ -9182,10 +9084,10 @@ static vmiopd_mdesc_t vmiopd_mdesc_t_rpc_ucode_libos_print_v1E_08 = {
 #ifndef SKIP_PRINT_rpc_init_done_v17_00
 static vmiopd_fdesc_t vmiopd_fdesc_t_rpc_init_done_v17_00[] = {
     {
-        .vtype                = vtype_NvU32,
-        .offset               = NV_OFFSETOF(rpc_init_done_v17_00, not_used),
+        .vtype                = vtype_NvBool,
+        .offset               = NV_OFFSETOF(rpc_init_done_v17_00, bIsD3Hot),
         #if (defined(DEBUG) || defined(DEVELOP))
-        .name                 = "not_used"
+        .name                 = "bIsD3Hot"
         #endif
     },
     {
@@ -10204,50 +10106,6 @@ static vmiopd_mdesc_t vmiopd_mdesc_t_rpc_setup_hibernation_buffer_v2A_06 = {
 };
 #endif
 
-#ifndef SKIP_PRINT_rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12
-static vmiopd_fdesc_t vmiopd_fdesc_t_rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12[] = {
-    {
-        .vtype                = vtype_NvHandle,
-        .offset               = NV_OFFSETOF(rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12, hClient),
-        #if (defined(DEBUG) || defined(DEVELOP))
-        .name                 = "hClient"
-        #endif
-    },
-    {
-        .vtype                = vtype_NvHandle,
-        .offset               = NV_OFFSETOF(rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12, hObject),
-        #if (defined(DEBUG) || defined(DEVELOP))
-        .name                 = "hObject"
-        #endif
-    },
-    {
-        .vtype                = vtype_NvU32,
-        .offset               = NV_OFFSETOF(rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12, status),
-        #if (defined(DEBUG) || defined(DEVELOP))
-        .name                 = "status"
-        #endif
-    },
-    {
-        .vtype                = vtype_NV2080_CTRL_INTERNAL_GPU_CHECK_CTS_ID_VALID_PARAMS_v2B_12,
-        .offset               = NV_OFFSETOF(rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12, ctrlParams),
-        #if (defined(DEBUG) || defined(DEVELOP))
-        .name                 = "ctrlParams"
-        #endif
-    },
-    {
-        .vtype        = vt_end
-    }
-};
-
-static vmiopd_mdesc_t vmiopd_mdesc_t_rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12 = {
-    #if (defined(DEBUG) || defined(DEVELOP))
-    .name = "rpc_ctrl_cmd_internal_gpu_check_cts_id_valid",
-    #endif
-    .header_length = sizeof(rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12),
-    .fdesc = vmiopd_fdesc_t_rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12
-};
-#endif
-
 #endif
 
 #ifdef RPC_DEBUG_PRINT_FUNCTIONS
@@ -10934,13 +10792,6 @@ vmiopd_mdesc_t *rpcdebugCtrlGetNvlinkStatus_v23_04(void)
 }
 #endif
 
-#ifndef SKIP_PRINT_rpc_ctrl_get_nvlink_status_v2B_11
-vmiopd_mdesc_t *rpcdebugCtrlGetNvlinkStatus_v2B_11(void)
-{
-    return &vmiopd_mdesc_t_rpc_ctrl_get_nvlink_status_v2B_11;
-}
-#endif
-
 #ifndef SKIP_PRINT_rpc_ctrl_get_nvlink_status_v28_09
 vmiopd_mdesc_t *rpcdebugCtrlGetNvlinkStatus_v28_09(void)
 {
@@ -11239,13 +11090,6 @@ vmiopd_mdesc_t *rpcdebugCtrlGpuGetInfoV2_v2B_0C(void)
 vmiopd_mdesc_t *rpcdebugCtrlGpuGetInfoV2_v2B_05(void)
 {
     return &vmiopd_mdesc_t_rpc_ctrl_gpu_get_info_v2_v2B_05;
-}
-#endif
-
-#ifndef SKIP_PRINT_rpc_ctrl_gpu_get_info_v2_v2B_13
-vmiopd_mdesc_t *rpcdebugCtrlGpuGetInfoV2_v2B_13(void)
-{
-    return &vmiopd_mdesc_t_rpc_ctrl_gpu_get_info_v2_v2B_13;
 }
 #endif
 
@@ -11802,13 +11646,6 @@ vmiopd_mdesc_t *rpcdebugSetupHibernationBuffer_v2A_06(void)
 }
 #endif
 
-#ifndef SKIP_PRINT_rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12
-vmiopd_mdesc_t *rpcdebugCtrlCmdInternalGpuCheckCtsIdValid_v2B_12(void)
-{
-    return &vmiopd_mdesc_t_rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12;
-}
-#endif
-
 
 #endif
 
@@ -11982,7 +11819,6 @@ typedef union rpc_generic_union {
     rpc_ctrl_get_zbc_clear_table_entry_v1A_0E ctrl_get_zbc_clear_table_entry_v1A_0E;
     rpc_ctrl_get_zbc_clear_table_entry_v ctrl_get_zbc_clear_table_entry_v;
     rpc_ctrl_get_nvlink_status_v23_04 ctrl_get_nvlink_status_v23_04;
-    rpc_ctrl_get_nvlink_status_v2B_11 ctrl_get_nvlink_status_v2B_11;
     rpc_ctrl_get_nvlink_status_v28_09 ctrl_get_nvlink_status_v28_09;
     rpc_ctrl_get_nvlink_status_v ctrl_get_nvlink_status_v;
     rpc_ctrl_get_p2p_caps_v1F_0D ctrl_get_p2p_caps_v1F_0D;
@@ -12056,7 +11892,6 @@ typedef union rpc_generic_union {
     rpc_ctrl_gpu_get_info_v2_v2B_03 ctrl_gpu_get_info_v2_v2B_03;
     rpc_ctrl_gpu_get_info_v2_v2B_0C ctrl_gpu_get_info_v2_v2B_0C;
     rpc_ctrl_gpu_get_info_v2_v2B_05 ctrl_gpu_get_info_v2_v2B_05;
-    rpc_ctrl_gpu_get_info_v2_v2B_13 ctrl_gpu_get_info_v2_v2B_13;
     rpc_ctrl_gpu_get_info_v2_v2A_04 ctrl_gpu_get_info_v2_v2A_04;
     rpc_ctrl_gpu_get_info_v2_v ctrl_gpu_get_info_v2_v;
     rpc_update_gpm_guest_buffer_info_v2B_07 update_gpm_guest_buffer_info_v2B_07;
@@ -12209,8 +12044,6 @@ typedef union rpc_generic_union {
     rpc_ctrl_exec_partitions_export_v ctrl_exec_partitions_export_v;
     rpc_setup_hibernation_buffer_v2A_06 setup_hibernation_buffer_v2A_06;
     rpc_setup_hibernation_buffer_v setup_hibernation_buffer_v;
-    rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12 ctrl_cmd_internal_gpu_check_cts_id_valid_v2B_12;
-    rpc_ctrl_cmd_internal_gpu_check_cts_id_valid_v ctrl_cmd_internal_gpu_check_cts_id_valid_v;
 } rpc_generic_union;
 
 #endif

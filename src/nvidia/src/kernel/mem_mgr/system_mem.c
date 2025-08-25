@@ -39,17 +39,19 @@
 #include "kernel/gpu/rc/kernel_rc.h"
 #include "Nvcm.h"
 
+#include "gpu/mem_mgr/ce_utils.h"
+
 #include "class/cl003e.h" // NV01_MEMORY_SYSTEM
 
 static NvU64
-_sysmemGetNextPageSize
+_sysmemGetNextSmallerPageSize
 (
     OBJGPU *pGpu,
     NvU32  *pAttr,
     NvU32  *pAttr2
 )
 {
-    NvU64 pageSize;
+    NvU64 pageSize = 0ULL;
     NvU64 nextPageSize;
 
     switch (DRF_VAL(OS32, _ATTR, _PAGE_SIZE, *pAttr))
@@ -72,9 +74,6 @@ _sysmemGetNextPageSize
                     break;
                 case NVOS32_ATTR2_PAGE_SIZE_HUGE_256GB:
                     pageSize = RM_PAGE_SIZE_256G;
-                    break;
-                default:
-                    NV_ASSERT_OR_RETURN(0, 0);
             }
             break;
         default:
@@ -175,16 +174,6 @@ sysmemConstruct_IMPL
     // Copy-construction has already been done by the base Memory class
     if (RS_IS_COPY_CTOR(pParams))
     {
-        Memory            *pMemorySrc   = dynamicCast(pParams->pSrcRef->pResource, Memory);
-        MEMORY_DESCRIPTOR *pMemDesc     = pMemorySrc->pMemDesc;
-        NV_STATUS          status       = NV_ERR_INVALID_ARGUMENT;
-
-        if (memdescGetCustomHeap(pMemDesc) == MEMDESC_CUSTOM_HEAP_SCANOUT_CARVEOUT) {
-            status = memmgrDuplicateFromScanoutCarveoutRegion(pGpu,
-                                                              GPU_GET_MEMORY_MANAGER(pGpu),
-                                                              pMemDesc);
-            return status;
-        }
         return NV_OK;
     }
 
@@ -315,28 +304,13 @@ sysmemConstruct_IMPL
                                         AT_GPU, pageSizeAttr),
             failed_destroy_memdesc);
 
-    if (memdescGetFlag(pMemDesc, MEMDESC_FLAGS_ALLOC_FROM_SCANOUT_CARVEOUT))
-    {
-        NvU32 heapFlag  = NVOS32_ALLOC_FLAGS_FORCE_MEM_GROWS_DOWN;
-
-        rmStatus = memmgrAllocScanoutCarveoutRegionResources(GPU_GET_MEMORY_MANAGER(pGpu),
-                                                             pAllocData,
-                                                             pAllocRequest->hClient,
-                                                             &heapFlag,
-                                                             pMemDesc);
-        NV_CHECK_OK_OR_GOTO(rmStatus, LEVEL_ERROR, rmStatus, failed_destroy_memdesc);
-
-        sizeOut = pMemDesc->Size;
-        pAllocData->limit = sizeOut - 1;
-    }
-
         memdescTagAlloc(rmStatus, NV_FB_ALLOC_RM_INTERNAL_OWNER_UNNAMED_TAG_132, pMemDesc);
         if (rmStatus != NV_OK)
         {
             if (bRetry)
             {
                 NvU64 pageSize;
-                pageSize = _sysmemGetNextPageSize(pGpu, &pAllocData->attr, &pAllocData->attr2);
+                pageSize = _sysmemGetNextSmallerPageSize(pGpu, &pAllocData->attr, &pAllocData->attr2);
                 if (pageSize == 0)
                 {
                     NV_CHECK_OK_OR_GOTO(rmStatus, LEVEL_ERROR, rmStatus, failed_destroy_memdesc);
@@ -346,10 +320,12 @@ sysmemConstruct_IMPL
                 // Freeing memdescs to avoid leaks on retry.
                 memdescFree(pMemDesc);
                 memdescDestroy(pMemDesc);
+
+                pAllocRequest->pMemDesc = pMemDesc = NULL;
             }
             else
             {
-                NV_CHECK_OK_OR_GOTO(rmStatus, LEVEL_ERROR, rmStatus, failed_free_scanout_carveout);
+                NV_CHECK_OK_OR_GOTO(rmStatus, LEVEL_ERROR, rmStatus, failed_destroy_memdesc);
             }
         }
         else
@@ -358,8 +334,6 @@ sysmemConstruct_IMPL
             bRetry = NV_FALSE;
         }
     } while (bRetry);
-
-    offsetOut = 0;
 
     if (FLD_TEST_DRF(OS32, _ATTR2, _NISO_DISPLAY, _YES, pAllocData->attr2))
     {
@@ -509,11 +483,6 @@ failed_destruct_common:
     memDestructCommon(pMemory);
 failed_free_memdesc:
     memdescFree(pMemDesc);
-failed_free_scanout_carveout:
-    if (memdescGetFlag(pMemDesc, MEMDESC_FLAGS_ALLOC_FROM_SCANOUT_CARVEOUT)) {
-        memmgrFreeScanoutCarveoutRegionResources(GPU_GET_MEMORY_MANAGER(pGpu),
-                                                 memdescGetPte(pMemDesc, AT_CPU, 0));
-    }
 failed_destroy_memdesc:
     memdescDestroy(pMemDesc);
 
@@ -825,14 +794,47 @@ failed:
 void sysmemDestruct_IMPL(SystemMemory *pSystemMemory)
 {
     Memory             *pMemory  = staticCast(pSystemMemory, Memory);
-    OBJGPU             *pGpu     = pMemory->pGpu;
+    NvHandle            hClient  = RES_GET_CLIENT_HANDLE(pMemory);
+    NvHandle            hParent  = RES_GET_PARENT_HANDLE(pMemory);
+    NvHandle            hMemory  = RES_GET_HANDLE(pMemory);
     MEMORY_DESCRIPTOR  *pMemDesc = pMemory->pMemDesc;
+    OBJGPU             *pGpu     = pMemDesc->pGpu;
 
-    if ((pMemDesc != NULL) &&
-        memdescGetFlag(pMemDesc, MEMDESC_FLAGS_ALLOC_FROM_SCANOUT_CARVEOUT))
+    if (pMemDesc == NULL || pMemDesc->DupCount > 1)
+        return;
+
+    if (pGpu != NULL && pMemory->pHwResource != NULL && pMemory->pHwResource->hwResId != 0)
     {
-        memmgrFreeScanoutCarveoutRegionResources(GPU_GET_MEMORY_MANAGER(pGpu),
-                                                 memdescGetPte(pMemDesc, AT_CPU, 0));
+        MemoryManager *pMemoryManager = GPU_GET_MEMORY_MANAGER(pGpu);
+
+        NV_ASSERT(pMemoryManager->pCeUtils != NULL);
+
+        if (pMemoryManager->pCeUtils != NULL)
+        {
+            CEUTILS_MEMSET_PARAMS params =
+                { .pMemDesc = pMemDesc, .length = pMemDesc->Size, .flags = NV0050_CTRL_MEMSET_FLAGS_PIPELINED};
+
+            NV_ASSERT_OK(ceutilsMemset(pMemoryManager->pCeUtils, &params));
+        }
+    }
+    else
+    {
+        NV_ASSERT(!memmgrIsKind_HAL(GPU_GET_MEMORY_MANAGER(pGpu), FB_IS_KIND_COMPRESSIBLE,
+                                    memdescGetPteKind(pMemDesc)));
     }
 
+    memDestructCommon(pMemory);
+
+    memdescFree(pMemDesc);
+
+    memdescDestroy(pMemDesc);
+
+    // if the allocation is RPC-ed, free using RPC
+    if (pMemory->bRpcAlloc && (IS_VIRTUAL(pGpu) || IS_FW_CLIENT(pGpu)))
+    {
+        NV_STATUS status = NV_OK;
+
+        NV_RM_RPC_FREE(pGpu, hClient, hParent, hMemory, status);
+        NV_ASSERT((status == NV_OK) || (status == NV_ERR_GPU_IN_FULLCHIP_RESET));
+    }
 }

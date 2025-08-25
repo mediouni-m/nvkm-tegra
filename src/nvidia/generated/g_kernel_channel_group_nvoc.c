@@ -85,7 +85,6 @@ const struct NVOC_EXPORT_INFO __nvoc_export_info__KernelChannelGroup =
     /*pExportEntries=*/  0
 };
 
-void __nvoc_kchangrpDestruct(KernelChannelGroup*);
 void __nvoc_dtor_RsShared(RsShared*);
 void __nvoc_dtor_KernelChannelGroup(KernelChannelGroup *pThis) {
     __nvoc_kchangrpDestruct(pThis);

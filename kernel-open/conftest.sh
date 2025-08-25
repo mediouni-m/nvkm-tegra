@@ -1359,6 +1359,35 @@ compile_test() {
             compile_check_conftest "$CODE" "NV_DRM_AVAILABLE" "" "generic"
         ;;
 
+        drm_sysfs_connector_property_event)
+            #
+            # Determine if drm_sysfs_connector_property_event() is present.
+            #
+            # Commit 0cf8d292ba5e ("drm/sysfs: rename drm_sysfs_connector_status_event()")
+            # renamed drm_sysfs_connector_status_event() to
+            # drm_sysfs_connector_property_event() in Linux v6.5.
+            #
+            CODE="
+            #include <drm/drm_sysfs.h>
+            void conftest_drm_sysfs_connector_property_event(void) {
+                drm_sysfs_connector_property_event();
+            }"
+            compile_check_conftest "$CODE" "NV_DRM_SYSFS_CONNECTOR_PROPERTY_EVENT_PRESENT" "" "functions"
+        ;;
+
+        drm_sysfs_connector_status_event)
+            #
+            # Determine if drm_sysfs_connector_status_event() is present.
+            #
+            #
+            CODE="
+            #include <drm/drm_sysfs.h>
+            void conftest_drm_sysfs_connector_status_event(void) {
+                drm_sysfs_connector_status_event();
+            }"
+            compile_check_conftest "$CODE" "NV_DRM_SYSFS_CONNECTOR_STATUS_EVENT_PRESENT" "" "functions"
+        ;;
+
         pde_data)
             #
             # Determine if the pde_data() function is present.
@@ -1403,6 +1432,34 @@ compile_test() {
             }"
 
             compile_check_conftest "$CODE" "NV_PHYS_TO_DMA_PRESENT" "" "functions"
+        ;;
+
+        dma_attr_macros)
+           #
+           # Determine if the NV_DMA_ATTR_SKIP_CPU_SYNC_PRESENT macro present.
+           # It does not exist on all architectures.
+           #
+           CODE="
+           #include <linux/dma-mapping.h>
+           void conftest_dma_attr_macros(void) {
+               int ret;
+               ret = DMA_ATTR_SKIP_CPU_SYNC();
+           }"
+           compile_check_conftest "$CODE" "NV_DMA_ATTR_SKIP_CPU_SYNC_PRESENT" "" "functions"
+        ;;
+
+       dma_map_page_attrs)
+           #
+           # Determine if the dma_map_page_attrs function is present.
+           # It does not exist on all architectures.
+           #
+           CODE="
+           #include <linux/dma-mapping.h>
+           void conftest_dma_map_page_attrs(void) {
+               dma_map_page_attrs();
+           }"
+
+           compile_check_conftest "$CODE" "NV_DMA_MAP_PAGE_ATTRS_PRESENT" "" "functions"
         ;;
 
        nvhost_dma_fence_unpack)
@@ -3675,6 +3732,90 @@ compile_test() {
             compile_check_conftest "$CODE" "NV_DEVM_CLK_BULK_GET_ALL_PRESENT" "" "functions"
         ;;
 
+        thermal_zone_for_each_trip)
+            #
+            # Determine if thermal_zone_for_each_trip() function is present
+            #
+            # Added by commit a56cc0a83385 ("thermal: core: Add function to
+            # walk trips under zone lock") in v6.6-rc3
+            #
+            CODE="
+            #include <linux/thermal.h>
+            void conftest_thermal_zone_for_each_trip(void)
+            {
+                thermal_zone_for_each_trip();
+            }
+            "
+            compile_check_conftest "$CODE" "NV_THERMAL_ZONE_FOR_EACH_TRIP_PRESENT" "" "functions"
+        ;;
+
+        thermal_bind_cdev_to_trip)
+            #
+            # Determine if thermal_bind_cdev_to_trip() function is present
+            #
+            # Added by commit d069ed6b752f ("thermal: core: Allow trip
+            # pointers to be used for cooling device binding") in v6.6-rc3
+            #
+            CODE="
+            #include <linux/thermal.h>
+            void conftest_thermal_bind_cdev_to_trip(void)
+            {
+                thermal_bind_cdev_to_trip();
+            }
+            "
+            compile_check_conftest "$CODE" "NV_THERMAL_BIND_CDEV_TO_TRIP_PRESENT" "" "functions"
+        ;;
+
+        thermal_unbind_cdev_from_trip)
+            #
+            # Determine if thermal_unbind_cdev_from_trip() function is present
+            #
+            # Added by commit d069ed6b752f ("thermal: core: Allow trip
+            # pointers to be used for cooling device binding") in v6.6-rc3
+            #
+            CODE="
+            #include <linux/thermal.h>
+            void conftest_thermal_unbind_cdev_from_trip(void)
+            {
+                thermal_unbind_cdev_from_trip();
+            }
+            "
+            compile_check_conftest "$CODE" "NV_THERMAL_UNBIND_CDEV_FROM_TRIP_PRESENT" "" "functions"
+        ;;
+
+        update_devfreq)
+            #
+            # Determine if update_devfreq() function is present
+            #
+            # Added by commit b596d895fa29 ("PM / devfreq: Make update_devfreq()
+            # public") in v4.20
+            #
+            CODE="
+            #include <linux/devfreq.h>
+            void conftest_update_devfreq(void)
+            {
+                update_devfreq();
+            }
+            "
+            compile_check_conftest "$CODE" "NV_UPDATE_DEVFREQ_PRESENT" "" "functions"
+        ;;
+
+        devfreq_dev_profile_has_is_cooling_device)
+            #
+            # Determine if the 'devfreq_dev_profile' structure has 'is_cooling_device'
+            #
+            # Added by commit 1224451bb6f93 ("PM / devfreq: Register devfreq as a cooling device
+            # on demand") in v5.12-rc1
+            #
+            CODE="
+            #include <linux/devfreq.h>
+            int conftest_devfreq_dev_profile_has_is_cooling_device(void) {
+                return offsetof(struct devfreq_dev_profile, is_cooling_device);
+            }
+            "
+            compile_check_conftest "$CODE" "NV_DEVFREQ_DEV_PROFILE_HAS_IS_COOLING_DEVICE" "" "types"
+        ;;
+
         devfreq_has_freq_table)
             #
             # Determine if the 'devfreq' structure has 'freq_table'
@@ -3690,6 +3831,38 @@ compile_test() {
             }
             "
             compile_check_conftest "$CODE" "NV_DEVFREQ_HAS_FREQ_TABLE" "" "types"
+        ;;
+
+        devfreq_has_suspend_freq)
+            #
+            # Determine if the 'devfreq' structure has 'suspend_freq'
+            #
+            # Commit 83f8ca45afbf ("PM / devfreq: add support for
+            # suspend/resume of a devfreq device") updated the devfreq
+            # and add the suspend_freq field in v5.0.
+            #
+            CODE="
+            #include <linux/devfreq.h>
+            int conftest_devfreq_has_suspend_freq(void) {
+                return offsetof(struct devfreq, suspend_freq);
+            }
+            "
+            compile_check_conftest "$CODE" "NV_DEVFREQ_HAS_SUSPEND_FREQ" "" "types"
+        ;;
+
+        bpmp_mrq_has_strap_set)
+            #
+            # Determine if STRAP_SET is present in the bpmp MRQ ABI.
+            #
+            # STRAP_SET was added by commit 4bef358c9071 ("soc/tegra:
+            #bpmp: Update ABI header") in v5.0.
+            #
+            CODE="
+            #include <stdint.h>
+            #include <soc/tegra/bpmp-abi.h>
+            int bpmp_mrq_has_strap = STRAP_SET;
+            "
+            compile_check_conftest "$CODE" "NV_BPMP_MRQ_HAS_STRAP_SET" "" "types"
         ;;
 
         dma_resv_add_fence)
@@ -4180,6 +4353,25 @@ compile_test() {
             }"
 
             compile_check_conftest "$CODE" "NV_DRM_APERTURE_REMOVE_CONFLICTING_PCI_FRAMEBUFFERS_HAS_DRIVER_ARG" "" "types"
+	;;
+
+        find_next_bit_wrap)
+            # Determine if 'find_next_bit_wrap' is defined.
+            #
+            # The function was added by commit 6cc18331a987 ("lib/find_bit:
+            # add find_next{,_and}_bit_wrap") in v6.1-rc1 (2022-09-19).
+            #
+            # Ideally, we would want to be able to include linux/find.h.
+            # However, linux/find.h does not allow direct inclusion. Rather
+            # it has to be included through linux/bitmap.h.
+            #
+            CODE="
+            #include <linux/bitmap.h>
+            void conftest_find_next_bit_wrap(void) {
+                  (void)find_next_bit_wrap();
+            }"
+
+            compile_check_conftest "$CODE" "NV_FIND_NEXT_BIT_WRAP_PRESENT" "" "functions"
         ;;
 
         crypto_tfm_ctx_aligned)
@@ -4817,6 +5009,46 @@ compile_test() {
             };"
 
             compile_check_conftest "$CODE" "NV_DRM_CONNECTOR_HELPER_FUNCS_MODE_VALID_HAS_CONST_MODE_ARG" "" "types"
+        ;;
+
+        register_shrinker_has_format_arg)
+            # TODO:desc
+            # Determine if the 'mode' pointer argument is const in
+            # drm_connector_helper_funcs::mode_valid.
+            #
+            # The 'mode' pointer argument in
+            # drm_connector_helper_funcs::mode_valid was made const by commit
+            # 26d6fd81916e ("drm/connector: make mode_valid take a const struct
+            # drm_display_mode") in linux-next, expected in v6.15.
+            #
+            CODE="
+            #include <linux/mm.h>
+
+            void conftest_register_shrinker_has_format_arg(void) {
+                register_shrinker(NULL, \"%d\", 0);
+            }"
+
+            compile_check_conftest "$CODE" "NV_REGISTER_SHRINKER_HAS_FMT_ARG" "" "types"
+        ;;
+
+        shrinker_alloc)
+            # TODO:desc
+            # Determine if the 'mode' pointer argument is const in
+            # drm_connector_helper_funcs::mode_valid.
+            #
+            # The 'mode' pointer argument in
+            # drm_connector_helper_funcs::mode_valid was made const by commit
+            # 26d6fd81916e ("drm/connector: make mode_valid take a const struct
+            # drm_display_mode") in linux-next, expected in v6.15.
+            #
+            CODE="
+            #include <linux/mm.h>
+
+            void conftest_shrinker_alloc(void) {
+                shrinker_alloc();
+            }"
+
+            compile_check_conftest "$CODE" "NV_SHRINKER_ALLOC_PRESENT" "" "functions"
         ;;
 
         # When adding a new conftest entry, please use the correct format for

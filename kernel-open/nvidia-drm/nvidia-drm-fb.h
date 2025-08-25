@@ -25,7 +25,7 @@
 
 #include "nvidia-drm-conftest.h"
 
-#if defined(NV_DRM_AVAILABLE)
+#if defined(NV_DRM_ATOMIC_MODESET_AVAILABLE)
 
 #if defined(NV_DRM_DRMP_H_PRESENT)
 #include <drm/drmP.h>
@@ -55,6 +55,6 @@ struct drm_framebuffer *nv_drm_framebuffer_create(
     struct drm_file *file,
     const struct drm_mode_fb_cmd2 *cmd);
 
-#endif /* NV_DRM_AVAILABLE */
+#endif /* NV_DRM_ATOMIC_MODESET_AVAILABLE */
 
 #endif /* __NVIDIA_DRM_FB_H__ */

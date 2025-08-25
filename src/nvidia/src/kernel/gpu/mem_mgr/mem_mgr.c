@@ -113,10 +113,6 @@ memmgrDestruct_IMPL
 {
     NvU32 i;
 
-    OBJGPU *pGpu = ENG_GET_GPU(pMemoryManager);
-
-    memmgrDestroyScanoutCarveoutHeap_HAL(pGpu, pMemoryManager);
-
     for (i = 0; i < NUM_FBSR_TYPES; i++)
     {
         objDelete(pMemoryManager->pFbsr[i]);
@@ -338,23 +334,6 @@ _memmgrInitRegistryOverrides(OBJGPU *pGpu, MemoryManager *pMemoryManager)
         }
     }
 
-    if (osReadRegistryDword(pGpu, NV_REG_STR_RM_64K_BUG_5123775_WAR, &data32) == NV_OK)
-    {
-        NV_PRINTF(LEVEL_ERROR, "BUG 5123775 WAR: isEnabled %d\n", data32);
-        if (data32)
-        {
-            pMemoryManager->bug64kPage5123775War = NV_TRUE;
-        }
-        else
-        {
-            pMemoryManager->bug64kPage5123775War = NV_FALSE;
-        }
-    }
-    else
-    {
-        pMemoryManager->bug64kPage5123775War = NV_FALSE;
-    }
-
     pMemoryManager->bCePhysicalVidmemAccessNotSupported = gpuIsSelfHosted(pGpu);
 }
 
@@ -471,9 +450,8 @@ memmgrInitInternalChannels_IMPL
 {
     NV_ASSERT_OK_OR_RETURN(memmgrScrubHandlePostSchedulingEnable_HAL(pGpu, pMemoryManager));
 
-    if (!RMCFG_FEATURE_PLATFORM_GSP &&
-        (pGpu->getProperty(pGpu, PDB_PROP_GPU_ZERO_FB) ||
-         pGpu->getProperty(pGpu, PDB_PROP_GPU_BROKEN_FB) ||
+    if (!(pGpu->getProperty(pGpu, PDB_PROP_GPU_ZERO_FB) || RMCFG_FEATURE_PLATFORM_GSP) &&
+        (pGpu->getProperty(pGpu, PDB_PROP_GPU_BROKEN_FB) ||
          pGpu->getProperty(pGpu, PDB_PROP_GPU_IS_ALL_INST_IN_SYSMEM)))
     {
         // CeUtils doesn't give any perf boost to sysmem accesses on CPU, but on GSP it does
@@ -508,7 +486,7 @@ memmgrInitInternalChannels_IMPL
 
     NV_PRINTF(LEVEL_INFO, "Initializing global CeUtils instance\n");
 
-    NV_ASSERT_OK_OR_RETURN(memmgrInitCeUtils(pMemoryManager, NV_FALSE, NV_TRUE));
+    NV_ASSERT_OK_OR_RETURN(memmgrInitCeUtils(pMemoryManager, NV_FALSE, !pGpu->getProperty(pGpu, PDB_PROP_GPU_ZERO_FB)));
 
     return NV_OK;
 }
@@ -651,16 +629,6 @@ memmgrStateInitLocked_IMPL
                     memmgrPostSchedulingEnableHandler, NULL,
                     memmgrPreSchedulingDisableHandler, NULL));
     }
-
-    //
-    // If a region of FB or system memory is actively being used for console
-    // display memory on this GPU, mark it reserved in-place.
-    // In case of legacy SLI on Linux, console size is only known at StateInit
-    //
-
-    memmgrReserveConsoleRegion_HAL(pGpu, pMemoryManager);
-
-    NV_ASSERT_OK_OR_RETURN(memmgrAllocateConsoleRegion_HAL(pGpu, pMemoryManager));
 
     //
     // Allocate framebuffer heap.  All memory must be allocated from here to keep the world
@@ -959,8 +927,6 @@ memmgrStateDestroy_IMPL
         pMemoryManager->pHeap = NULL;
     }
 
-    memmgrReleaseConsoleRegion(pGpu, pMemoryManager);
-
     // RMCONFIG: only if FBSR engine is enabled
     if (RMCFG_MODULE_FBSR)
     {
@@ -1241,6 +1207,9 @@ _memmgrAllocInternalClientObjects
         goto failed;
     }
 
+    pMemoryManager->hThirdPartyP2P = 0;
+
+    if (gpuIsClassSupported(pGpu, NV50_THIRD_PARTY_P2P))
     {
         NV503C_ALLOC_PARAMETERS params;
         NvHandle hThirdPartyP2P = 0;
@@ -1269,13 +1238,11 @@ _memmgrAllocInternalClientObjects
         {
             NV_PRINTF(LEVEL_WARNING, "Error creating internal ThirdPartyP2P object: %x\n",
                       status);
-            pMemoryManager->hThirdPartyP2P = 0;
         }
         else
         {
             pMemoryManager->hThirdPartyP2P = hThirdPartyP2P;
         }
-
     }
 
     return NV_OK;
@@ -1717,7 +1684,13 @@ _memmgrPickDefaultSysmemPageSize
     }
 
     // Choose largest page size that fits the allocation
-    if (((memSize >= kgmmuGetMinBigPageSize(pKernelGmmu))  &&
+    if (kgmmuIsHugePageSupported(pKernelGmmu) &&
+        (memSize >= RM_PAGE_SIZE_HUGE) &&
+        (supportedPageMask & RM_PAGE_SIZE_HUGE))
+    {
+        pageSize = RM_PAGE_SIZE_HUGE;
+    }
+    else if (((memSize >= kgmmuGetMinBigPageSize(pKernelGmmu))  &&
               (supportedPageMask & kgmmuGetMaxBigPageSize_HAL(pKernelGmmu))) ||
               FLD_TEST_DRF(OS32, _ATTR2, _SMMU_ON_GPU, _ENABLE, attr2))
     {
@@ -2003,6 +1976,59 @@ memmgrSetPlatformPmaSupport_IMPL
     return (NV_OK);
 }
 
+/*!
+ * Allocate console region in CPU-RM based on region table passed from Physical RM
+ */
+NV_STATUS
+memmgrAllocateConsoleRegion_IMPL
+(
+    OBJGPU *pGpu,
+    MemoryManager *pMemoryManager,
+    FB_REGION_DESCRIPTOR *pConsoleFbRegion
+)
+{
+
+    NV_STATUS status     = NV_OK;
+    NvU32     consoleRegionId = 0x0;
+    NvU64     regionSize;
+
+    if (pMemoryManager->Ram.ReservedConsoleDispMemSize > 0)
+    {
+        pMemoryManager->Ram.fbRegion[consoleRegionId].bLostOnSuspend = NV_FALSE;
+        pMemoryManager->Ram.fbRegion[consoleRegionId].bPreserveOnSuspend = NV_TRUE;
+
+        pConsoleFbRegion->base = pMemoryManager->Ram.fbRegion[consoleRegionId].base;
+        pConsoleFbRegion->limit = pMemoryManager->Ram.fbRegion[consoleRegionId].limit;
+
+        regionSize = pConsoleFbRegion->limit - pConsoleFbRegion->base + 1;
+
+        // Once the console is reserved, we don't expect to reserve it again
+        NV_ASSERT_OR_RETURN(pMemoryManager->Ram.pReservedConsoleMemDesc == NULL,
+                        NV_ERR_STATE_IN_USE);
+
+        status = memdescCreate(&pMemoryManager->Ram.pReservedConsoleMemDesc, pGpu,
+                            regionSize, RM_PAGE_SIZE_64K, NV_TRUE, ADDR_FBMEM,
+                            NV_MEMORY_UNCACHED,
+                            MEMDESC_FLAGS_SKIP_RESOURCE_COMPUTE);
+        if (status != NV_OK)
+        {
+            pConsoleFbRegion->base = pConsoleFbRegion->limit = 0;
+            return status;
+        }
+
+        memdescDescribe(pMemoryManager->Ram.pReservedConsoleMemDesc, ADDR_FBMEM,
+                        pConsoleFbRegion->base, regionSize);
+        memdescSetPageSize(pMemoryManager->Ram.pReservedConsoleMemDesc,
+                    AT_GPU, RM_PAGE_SIZE);
+
+
+        NV_PRINTF(LEVEL_INFO, "Allocating console region of size: %llx, at base : %llx \n ",
+                        regionSize, pConsoleFbRegion->base);
+    }
+
+    return status;
+}
+
 void
 memmgrReleaseConsoleRegion_IMPL
 (
@@ -2010,8 +2036,8 @@ memmgrReleaseConsoleRegion_IMPL
     MemoryManager *pMemoryManager
 )
 {
-    memdescDestroy(pMemoryManager->pReservedConsoleMemDesc);
-    pMemoryManager->pReservedConsoleMemDesc = NULL;
+    memdescDestroy(pMemoryManager->Ram.pReservedConsoleMemDesc);
+    pMemoryManager->Ram.pReservedConsoleMemDesc = NULL;
 }
 
 PMEMORY_DESCRIPTOR
@@ -2021,7 +2047,7 @@ memmgrGetReservedConsoleMemDesc_IMPL
     MemoryManager *pMemoryManager
 )
 {
-    return pMemoryManager->pReservedConsoleMemDesc;
+    return pMemoryManager->Ram.pReservedConsoleMemDesc;
 }
 
 /*!
@@ -3201,48 +3227,14 @@ _memmgrPmaStatsUpdateCb
         return;
     }
 
-    // static BAR1 update
-    {
-        OBJVASPACE *pBar1VAS;
-        OBJEHEAP *pVASHeap;
-        NvU64 freeSize = 0;
-        NvU64 bar1AvailSize = 0;
-        NV_RANGE bar1VARange = NV_RANGE_EMPTY;
-        NvBool bZeroRusd = kbusIsBar1Disabled(pKernelBus);
-        NvU32 gfid;
-        NvU32 fbInUse;
-        NV_STATUS status;
+    totalMem = MEM_RD64(&pSharedData->totalPmaMemory);
 
-        NV_ASSERT_OK_OR_ELSE(status, vgpuGetCallingContextGfid(pGpu, &gfid), return);
+    pBar1Info = gpushareddataWriteStart(pGpu, bar1MemoryInfo);
 
-        bZeroRusd = bZeroRusd || IS_MIG_ENABLED(pGpu);
+    MEM_WR32(&pBar1Info->bar1AvailSize, MEM_RD32(&pBar1Info->bar1Size) -
+        ((totalMem - freeMem) >> 10)); // Available size in KB
 
-        if (!bZeroRusd)
-        {
-            pBar1VAS = kbusGetBar1VASpace_HAL(pGpu, pKernelBus);
-            NV_ASSERT_OR_ELSE(pBar1VAS != NULL, return);
-            pVASHeap = vaspaceGetHeap(pBar1VAS);
-            bar1VARange = rangeMake(vaspaceGetVaStart(pBar1VAS), vaspaceGetVaLimit(pBar1VAS));
-
-            // no need to update bar1size
-            if (pVASHeap != NULL)
-            {
-                pVASHeap->eheapInfoForRange(pVASHeap, bar1VARange, NULL, NULL, NULL, &freeSize);
-            }
-        }
-
-        totalMem = MEM_RD64(&pSharedData->totalPmaMemory);
-        fbInUse = totalMem - freeMem;
-
-         // Available size in KB
-        bar1AvailSize = (freeSize + pKernelBus->bar1[gfid].staticBar1.size - fbInUse) / 1024;
-
-        pBar1Info = gpushareddataWriteStart(pGpu, bar1MemoryInfo);
-
-        MEM_WR32(&pBar1Info->bar1AvailSize, bar1AvailSize);
-
-        gpushareddataWriteFinish(pGpu, bar1MemoryInfo);
-    }
+    gpushareddataWriteFinish(pGpu, bar1MemoryInfo);
 }
 
 static void
@@ -3387,16 +3379,6 @@ memmgrInitFbRegions_IMPL
             NV_PRINTF(LEVEL_INFO,
                       "Bug 594534: HACK: Report 32MB of framebuffer instead of reading registers.\n");
 
-        }
-
-        //
-        // The carveout needs support from firmware side which is not
-        // configured in all the platforms.
-        //
-        if (memmgrInitZeroFbRegionsHal_HAL(pGpu, pMemoryManager) != NV_OK)
-        {
-            NV_PRINTF(LEVEL_INFO,
-                      "Failed to setup carveout. Carevout functionality is disabled\n");
         }
 
         return NV_OK;
@@ -3958,6 +3940,7 @@ memmgrReserveMemoryForFsp_IMPL
         }
 
     }
+
     return NV_OK;
 }
 
@@ -4103,9 +4086,6 @@ memmgrInitCeUtils_IMPL
     const MEMORY_SYSTEM_STATIC_CONFIG *pMemorySystemConfig =
         kmemsysGetStaticConfig(pGpu, GPU_GET_KERNEL_MEMORY_SYSTEM(pGpu));
     NV0050_ALLOCATION_PARAMETERS ceUtilsParams = {0};
-    KernelMIGManager *pKernelMIGManager = GPU_GET_KERNEL_MIG_MANAGER(pGpu);
-    KERNEL_MIG_GPU_INSTANCE *pKernelMIGGPUInstance = NULL;
-    NvBool bMIGInUse = IS_MIG_IN_USE(pGpu);
 
     NV_ASSERT_OR_RETURN(pMemoryManager->pCeUtils == NULL, NV_ERR_INVALID_STATE);
 
@@ -4125,23 +4105,7 @@ memmgrInitCeUtils_IMPL
         ceUtilsParams.flags |= DRF_DEF(0050_CEUTILS, _FLAGS, _VIRTUAL_MODE, _TRUE);
     }
 
-    // CeUtils doesn’t support MIG on host/baremetal
-    if (IS_VIRTUAL(pGpu) && bMIGInUse)
-    {
-        KERNEL_MIG_GPU_INSTANCE *pCurrKernelMIGGPUInstance;
-        FOR_EACH_VALID_GPU_INSTANCE(pGpu, pKernelMIGManager, pCurrKernelMIGGPUInstance)
-        {
-            if (pCurrKernelMIGGPUInstance->swizzId == 0)
-            {
-                pKernelMIGGPUInstance = pCurrKernelMIGGPUInstance;
-                break;
-            }
-        }
-        FOR_EACH_VALID_GPU_INSTANCE_END();
-    }
-
-    NV_ASSERT_OK_OR_RETURN(objCreate(&pMemoryManager->pCeUtils, pMemoryManager, CeUtils,
-                           ENG_GET_GPU(pMemoryManager), pKernelMIGGPUInstance, &ceUtilsParams));
+    NV_ASSERT_OK_OR_RETURN(objCreate(&pMemoryManager->pCeUtils, pMemoryManager, CeUtils, ENG_GET_GPU(pMemoryManager), NULL, &ceUtilsParams));
 
     NV_STATUS status = memmgrTestCeUtils(pGpu, pMemoryManager);
     NV_ASSERT_OK(status);

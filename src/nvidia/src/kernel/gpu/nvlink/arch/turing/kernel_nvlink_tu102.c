@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright (c) 2021-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: MIT
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -48,7 +48,7 @@ knvlinkFilterBridgeLinks_TU102
     NvU32     linkId;
 
     // All links from Turing+ are sensable by receiver detect
-    pKernelNvlink->bridgeSensableLinks = KNVLINK_GET_MASK(pKernelNvlink, discoveredLinks, 32);
+    pKernelNvlink->bridgeSensableLinks = KNVLINK_BITVECTOR_TO_MASK(pKernelNvlink, discoveredLinks, 32);
 
     // If connections are forced through chiplib, return enabled links
     if (pKernelNvlink->bRegistryLinkOverride)
@@ -64,7 +64,7 @@ knvlinkFilterBridgeLinks_TU102
     }
 
     // Mark the links as bridged if receiver detect has passed
-    FOR_EACH_INDEX_IN_MASK(32, linkId, KNVLINK_GET_MASK(pKernelNvlink, discoveredLinks, 32))
+    FOR_EACH_INDEX_IN_MASK(32, linkId, KNVLINK_BITVECTOR_TO_MASK(pKernelNvlink, discoveredLinks, 32))
     {
 #if defined(INCLUDE_NVLINK_LIB)
 

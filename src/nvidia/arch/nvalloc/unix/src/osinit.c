@@ -269,8 +269,6 @@ NV_STATUS osRmInitRm(void)
         return status;
     }
 
-    rm_check_s0ix_regkey_and_platform_support();
-
     // Setup any ThreadState defaults
     threadStateInitSetupFlags(THREAD_STATE_SETUP_FLAGS_ENABLED |
                               THREAD_STATE_SETUP_FLAGS_TIMEOUT_ENABLED |
@@ -847,11 +845,6 @@ osInitNvMapping(
     {
         nv->flags |= NV_FLAG_TRIGGER_FLR;
     }
-
-    if (pGpu->getProperty(pGpu, PDB_PROP_GPU_IS_SOC_SDM))
-    {
-        nv->flags |= NV_FLAG_HAS_CONSOLE_IN_SYSMEM_CARVEOUT;
-    }
 }
 
 void osInitScalabilityOptions
@@ -1019,21 +1012,6 @@ RmSetConsolePreservationParams(OBJGPU *pGpu)
         return;
 
     if (!gpuFuseSupportsDisplay_HAL(pGpu))
-    {
-        return;
-    }
-
-    //
-    // If this is the zero FB SOC GPU with a console in system carveout, then
-    // the console memory is not mapped onto the BAR. The kernel can directly
-    // access the console memory, while the GPU accesses system carveout memory
-    // through the SMMU.
-    // The carveout is a reserved region of system memory that doesn’t get used
-    // in standard memory allocation.
-    //
-    // In this scenario, you don’t need to reserve console memory or BAR mapping.
-    //
-    if (NV_HAS_CONSOLE_IN_SYSMEM_CARVEOUT(nv))
     {
         return;
     }
@@ -1517,6 +1495,7 @@ NvBool RmInitPrivateState(
     nv_set_dma_address_size(pNv, dmaAddrWidth);
 
     pNv->is_tegra_pci_igpu = !NV_IS_SOC_DISPLAY_DEVICE(pNv) && gpuarchIsZeroFb(pGpuArch);
+    //  Only certain Tegra PCI iGPUs support Rail-Gating
     pNv->supports_tegra_igpu_rg = pNv->is_tegra_pci_igpu && gpuarchSupportsIgpuRg(pGpuArch);
 
     kvgpumgrAttachGpu(pNv->gpu_id);
@@ -2179,11 +2158,14 @@ NvBool RmInitAdapter(
         goto shutdown;
     }
 
-    status.rmStatus = RmInitGpuInfoWithRmApi(pGpu);
-    if (status.rmStatus != NV_OK)
+    if (!NV_IS_SOC_DISPLAY_DEVICE(nv))
     {
-        RM_SET_ERROR(status, RM_INIT_GPUINFO_WITH_RMAPI_FAILED);
-        goto shutdown;
+        status.rmStatus = RmInitGpuInfoWithRmApi(pGpu);
+        if (status.rmStatus != NV_OK)
+        {
+            RM_SET_ERROR(status, RM_INIT_GPUINFO_WITH_RMAPI_FAILED);
+            goto shutdown;
+        }
     }
 
     // i2c only on master device??

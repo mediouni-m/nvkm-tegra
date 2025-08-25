@@ -23,8 +23,6 @@
 
 #include "mem_mgr/mem.h"
 
-#include "mem_mgr/fla_mem.h"
-
 
 #include "platform/chipset/chipset.h"
 
@@ -1073,8 +1071,6 @@ memGetMemInterMapParams_IMPL
     OBJGPU             *pGpu = pParams->pGpu;
     RsResourceRef      *pMemoryRef = pParams->pMemoryRef;
 
-    FlaMemory          *pFlaMemory;
-
     MEMORY_DESCRIPTOR  *pSrcMemDesc = pMemory->pMemDesc;
     Device             *pDevice;
     Subdevice          *pSubdevice;
@@ -1118,17 +1114,6 @@ memGetMemInterMapParams_IMPL
     gpumgrSetBcEnabledStatus(pGpu, bcState);
 
     pParams->pSrcMemDesc = pSrcMemDesc;
-
-    pFlaMemory = dynamicCast(pMemoryRef->pResource, FlaMemory);
-    if (pFlaMemory != NULL)
-    {
-        pParams->pSrcGpu      = gpumgrGetGpu(pFlaMemory->peerGpuInst);
-        pParams->bFlaMapping  = NV_TRUE;
-
-        NV_PRINTF(LEVEL_INFO, "FLA memory imported as (%s) with exportGpu:%x \n",
-                  (pParams->pSrcGpu != pGpu ? " P2P " : " LOOPBACK "),
-                   pFlaMemory->peerDeviceInst);
-    }
 
     return NV_OK;
 }
